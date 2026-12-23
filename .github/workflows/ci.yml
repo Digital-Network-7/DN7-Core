@@ -63,3 +63,6 @@ jobs:
       - name: Check independent route leases and Agent standby control messages
         if: matrix.os == 'ubuntu-latest' && matrix.toolchain == 'pinned'
         run: sh contracts/route/v1/test-interop.sh
+      - name: Check metering leases and cumulative evidence in Rust and TypeScript
+        if: matrix.os == 'ubuntu-latest' && matrix.toolchain == 'pinned'
+        run: sh contracts/metering/v1/test-interop.sh

@@ -1,0 +1,13 @@
+{
+  "v": 1,
+  "type": "meter.denied",
+  "request_id": "c0a1cafe-0707-4707-8707-000000000011",
+  "payload": {
+    "control": {
+      "relay_id": "c0a1cafe-0707-4707-8707-000000000001",
+      "instance_id": "c0a1cafe-0707-4707-8707-000000000002",
+      "control_id": "c0a1cafe-0707-4707-8707-000000000003"
+    },
+    "code": "exhausted"
+  }
+}

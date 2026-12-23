@@ -1,0 +1,26 @@
+{
+  "v": 1,
+  "type": "meter.report",
+  "request_id": "c0a1cafe-0707-4707-8707-000000000022",
+  "payload": {
+    "task": {
+      "scope": {
+        "allocation_id": "c0a1cafe-0707-4707-8707-000000000004",
+        "relay_id": "c0a1cafe-0707-4707-8707-000000000001",
+        "instance_id": "c0a1cafe-0707-4707-8707-000000000002",
+        "control_id": "c0a1cafe-0707-4707-8707-000000000003",
+        "period": "1796083200"
+      },
+      "kind": "download",
+      "task_id": "c0a1cafe-0707-4707-8707-000000000005"
+    },
+    "sequence": "1",
+    "up": "0",
+    "down": "0",
+    "high": "0",
+    "final": true,
+    "unknown_up": "0",
+    "unknown_down": "1",
+    "unknown_high": "1"
+  }
+}

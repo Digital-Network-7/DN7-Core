@@ -16,6 +16,8 @@ DN7 Core 为 DN7 Server、Relay 和 Agent 提供共用的 Rust 类型，统一�
 
 [文件任务协议 V1](contracts/transfer/v1/README.zh-CN.md) 定义独立的上传、下载、目录操作、专用票据和提交恢复状态机。运行 `sh contracts/transfer/v1/test-interop.sh` 验证 Rust 与 TypeScript 的原始报文字节。
 
+[用量协议 V1](contracts/metering/v1/README.zh-CN.md) 定义独立 Relay 控制通道中的个人额度租约、可去重的任务凭据与额度归还。运行 `sh contracts/metering/v1/test-interop.sh` 验证 Rust 与 TypeScript 互操作。
+
 ## 工作区
 
 | 库 | 公共接口 |

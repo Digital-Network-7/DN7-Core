@@ -16,6 +16,8 @@ DN7 Core gives DN7 Server, Relay and Agent a shared set of Rust types for valida
 
 [File transfers V1](contracts/transfer/v1/README.md) defines independent upload, download and directory operations, dedicated tickets and the commit recovery state machine. Run `sh contracts/transfer/v1/test-interop.sh` to verify original Rust and TypeScript wire bytes.
 
+[Metering V1](contracts/metering/v1/README.md) defines personal allocation leases, replay-safe task evidence and exact returns for the private Relay control channel. Run `sh contracts/metering/v1/test-interop.sh` for independent Rust and TypeScript checks.
+
 ## Workspace
 
 | Crate | Public API |
