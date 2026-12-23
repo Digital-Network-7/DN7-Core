@@ -66,3 +66,6 @@ jobs:
       - name: Check metering leases and cumulative evidence in Rust and TypeScript
         if: matrix.os == 'ubuntu-latest' && matrix.toolchain == 'pinned'
         run: sh contracts/metering/v1/test-interop.sh
+      - name: Check conditional SSH host key reviews in Rust and TypeScript
+        if: matrix.os == 'ubuntu-latest' && matrix.toolchain == 'pinned'
+        run: sh contracts/host-keys/v1/test-interop.sh

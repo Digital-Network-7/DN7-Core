@@ -1,0 +1,13 @@
+{
+  "action": "confirm",
+  "target": {
+    "device_id": "9a3203a7-8420-4a98-a97b-812b41bd5d19",
+    "device_version": 4,
+    "identity_id": "67be28c3-54e3-4967-b913-5a9741ff43a5",
+    "identity_version": null,
+    "host": "ssh.example.invalid",
+    "port": 22,
+    "algorithm": "ssh-ed25519",
+    "fingerprint": "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+  }
+}

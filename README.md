@@ -18,6 +18,8 @@ DN7 Core gives DN7 Server, Relay and Agent a shared set of Rust types for valida
 
 [Metering V1](contracts/metering/v1/README.md) defines personal allocation leases, replay-safe task evidence and exact returns for the private Relay control channel. Run `sh contracts/metering/v1/test-interop.sh` for independent Rust and TypeScript checks.
 
+[SSH host key review V1](contracts/host-keys/v1/README.md) defines owner decisions, enrollment changes and revocation for preconfigured fingerprints. Run `sh contracts/host-keys/v1/test-interop.sh` to check the independent browser and Rust readers.
+
 ## Workspace
 
 | Crate | Public API |

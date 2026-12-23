@@ -18,6 +18,8 @@ DN7 Core 为 DN7 Server、Relay 和 Agent 提供共用的 Rust 类型，统一�
 
 [用量协议 V1](contracts/metering/v1/README.zh-CN.md) 定义独立 Relay 控制通道中的个人额度租约、可去重的任务凭据与额度归还。运行 `sh contracts/metering/v1/test-interop.sh` 验证 Rust 与 TypeScript 互操作。
 
+[SSH 主机密钥复核 V1](contracts/host-keys/v1/README.zh-CN.md) 定义预配置指纹的用户确认、配置变化与撤回流程。运行 `sh contracts/host-keys/v1/test-interop.sh` 校验 Rust 和 TypeScript 的互操作性。
+
 ## 工作区
 
 | 库 | 公共接口 |

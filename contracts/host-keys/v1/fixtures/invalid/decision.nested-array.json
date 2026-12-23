@@ -1,0 +1,13 @@
+{
+  "action": "confirm",
+  "target": [
+    "9a3203a7-8420-4a98-a97b-812b41bd5d19",
+    4,
+    "67be28c3-54e3-4967-b913-5a9741ff43a5",
+    1,
+    "ssh.example.invalid",
+    22,
+    "ssh-ed25519",
+    "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+  ]
+}
