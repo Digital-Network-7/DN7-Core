@@ -1,24 +1,21 @@
 //! Per-session flow control tests for the relay.
 
+mod support;
+
 use std::error::Error;
 
 use dn7_protocol::types::ByteCount;
 use dn7_protocol::v1::{
     INPUT_QUEUE_BYTES, MAX_BINARY_BYTES, OUTPUT_WINDOW_BYTES, Reason,
     flow::FlowError,
-    session::{RelaySession, RelayState, StateError},
+    session::{RelaySession, RelayState},
     terminal::{ClientMessage, Close},
 };
 
 const WINDOW: usize = OUTPUT_WINDOW_BYTES as usize;
 
-fn forwarding() -> Result<RelaySession, StateError> {
-    let mut relay = RelaySession::default();
-    relay.attach()?;
-    relay.accepted()?;
-    relay.pty_ready()?;
-    relay.ready_sent()?;
-    Ok(relay)
+fn forwarding() -> Result<RelaySession, Box<dyn Error>> {
+    support::relay_at(RelayState::Forwarding)
 }
 
 fn reserve_window(relay: &mut RelaySession) -> Result<(), FlowError> {
@@ -32,19 +29,17 @@ fn reserve_window(relay: &mut RelaySession) -> Result<(), FlowError> {
 }
 
 #[test]
-fn binary_messages_are_blocked_at_every_phase_before_ready() -> Result<(), StateError> {
-    for stage in 0..=3 {
-        let mut relay = RelaySession::default();
-        for event in [
-            RelaySession::attach,
-            RelaySession::accepted,
-            RelaySession::pty_ready,
-        ]
-        .into_iter()
-        .take(stage)
-        {
-            event(&mut relay)?;
-        }
+fn binary_messages_are_blocked_at_every_phase_before_ready() -> Result<(), Box<dyn Error>> {
+    for stage in [
+        RelayState::AwaitingAttach,
+        RelayState::AwaitingGrant,
+        RelayState::AwaitingConnectingAck,
+        RelayState::Connecting,
+        RelayState::OpeningPty,
+        RelayState::AwaitingReady,
+    ] {
+        let mut relay = support::relay_at(stage)?;
+        assert_eq!(relay.state(), stage);
         assert_eq!(relay.output_available(), 0);
         assert_eq!(relay.send_output(1), Err(FlowError::InvalidState));
         assert_eq!(relay.commit_output(1), Err(FlowError::InvalidState));
@@ -56,10 +51,14 @@ fn binary_messages_are_blocked_at_every_phase_before_ready() -> Result<(), State
 
 #[test]
 fn early_output_is_bounded_and_does_not_count_as_already_sent() -> Result<(), Box<dyn Error>> {
-    let mut relay = RelaySession::default();
-    assert!(relay.buffer_output(1).is_err());
-    relay.attach()?;
-    relay.accepted()?;
+    for stage in [
+        RelayState::AwaitingAttach,
+        RelayState::AwaitingConnectingAck,
+        RelayState::Connecting,
+    ] {
+        assert!(support::relay_at(stage)?.buffer_output(1).is_err());
+    }
+    let mut relay = support::relay_at(RelayState::OpeningPty)?;
     relay.buffer_output(WINDOW - 1)?;
     relay.pty_ready()?;
     relay.buffer_output(1)?;

@@ -2,7 +2,9 @@
 
 [English](README.md) · **简体中文**
 
-这是 M1.3 的协议草案。可直接查看 [Rust 接口](../../crates/dn7-protocol/src/v1) 和 [原始样例](fixtures)。样例使用虚构地址和占位票据，测试不连接真实 SSH 主机。
+M1.4 协议草案 · [实现参考](protocol.zh-CN.md) · [JSON Schema 2020-12](schema.json) · [原始样例](fixtures) · [Rust 接口](../../crates/dn7-protocol/src/v1)
+
+样例使用虚构地址和占位票据。测试不连接真实 SSH 主机。
 
 ## 单个终端的连接过程
 
@@ -20,9 +22,10 @@
 
 1. 使用 `http`、`terminal` 或 `control` 的相应入口解码原始字节，保留重复字段和数字原文以便校验。拒绝方向或版本不符的消息。
 2. 先用 `RelaySession::on_client` 检查时序，再执行客户端操作。通过 `PendingGrant::begin` 将票据转交给独立的兑换请求，经已认证的控制链路发送。样例不传递登录凭据。
-3. 核对兑换响应的请求和会话标识。目标和终端尺寸取自 Server。M1 仅支持 `public_ssh`。未知主机密钥只能观察，已绑定密钥必须先核验再申请凭据。禁止自动接受变化的主机密钥。
-4. 依次上报 `connecting` 和 `ready`，确认 Server 回应与原报告匹配后，以客户端的附接请求 ID 发送 `session.ready`。发送成功后才调用 `ready_sent`，按顺序排出已缓存的欢迎语。
-5. 每次转发前检查租约。取消、撤销、超时或断开时停止转发，只领取一次清理任务。禁止重放终端输入，重新连接使用新会话。
+3. 核对 `grant.accepted` 的兑换请求 ID 和会话 ID，建立租约。发送 `accepted(&grant, fresh_request_id)` 返回的 [connecting 报告](fixtures/valid/upstream/progress-connecting.json)。必须先通过 `confirm_connecting` 核对 [Server 的确认](fixtures/valid/downstream/progressed-connecting.json)和租约有效性，才能与目标通信。
+4. 使用 Server 指定的 `public_ssh` 目标。未知主机密钥只能观察，已绑定密钥必须先核验再申请凭据，密钥变化立即停止。认证成功后，在请求 PTY 前立即调用 `begin_pty` 复查租约，通过后按授权尺寸请求一次 PTY。
+5. PTY 就绪后调用 `pty_ready`，上报 `ready` 并核对 Server 的确认。检查租约，用客户端的附接请求 ID 发送 `session.ready`，发送成功后才调用 `ready_sent`，按序发出已缓存的欢迎语。
+6. 每次转发前检查租约。取消、撤销、出错、超时或断开时停止建立连接或转发，只领取一次清理任务。禁止重放终端输入，重新连接使用新会话。
 
 ## 限制与故障恢复
 
@@ -41,10 +44,34 @@ Relay 失联时，Server 可以在本地结束会话。在会话锁内复查当�
 
 写入队列前调用 `send_output`，传输成功后按顺序调用 `commit_output`，写入失败就停止会话。待写入和已写入但尚未确认的字节都占用窗口，回执只能确认已成功写入的字节。
 
-Relay 地址使用 ASCII 域名或 IP 地址，IPv6 需加方括号。显式端口只能包含 ASCII 数字，取值 1–65535。SSH 目标单独传递端口，IPv6 不加方括号。拒绝简写 IPv4 和容易混淆的数字域名后缀。
+Relay 地址使用 ASCII 域名或 IP 地址，IPv6 需加方括号。显式端口只能包含 ASCII 数字，取值 1–65535。SSH 目标单独传递端口，IPv6 不加方括号。拒绝简写 IPv4 和容易混淆的数字域名后缀。WSS 和 SSH 都要先检查 ASCII 域名原文，再校验 IDNA。Rust 使用 `idna`，TypeScript 使用 WHATWG URL 解析器。无效的 `xn--` 标签也可能通过 Schema 校验。
 
 应用还负责 DNS 与出站策略、主机公钥验证、凭据交付、SSH、网络连接、字节队列、持久化和配额执行。`budget_ref` 只引用预算记录。Core 校验格式后，应用仍需验证地址、密钥和调用方是否可信。
 
-## 运行样例
+## 使用 Schema
 
-缓存 Rust 依赖并安装 Node 24 后，在仓库根目录运行 `sh contracts/v1/test-interop.sh`，无需 npm 依赖。Rust 先校验全部原始样例并导出有效消息。独立的 TypeScript 测试检查各条消息和关联关系，重新编码后交由 Rust 再次验证。当前测试覆盖共享样例，M1.4 将继续完成 Schema 生成和更广泛的兼容性测试。
+WebApp 和 MiniApp 可以直接使用 [schema.json](schema.json)。按预期发送方选择定义，例如 `#/$defs/client` 或 `#/$defs/downstream`。六个名称对应上表的样例目录。根节点接受所有方向，两个响应方向均可出现错误消息。
+
+1. 限制接收字节数，检查原始 JSON。在解析器丢失原始信息前拒绝重复键、非法数字写法和无效 Unicode。
+2. 按方向校验解析后的结构。[Schema 测试](schema.test.ts) 单独列出了解析后看起来合法的原始反例。
+3. 再执行[语义和状态校验](protocol.zh-CN.md)，包括完整地址和日历校验、票据编码长度、授权、消息顺序和窗口额度。[二进制数据](vectors/pty-chunks.json)直接按字节处理。
+
+## 验收检查
+
+使用 Rust 和 Node 24，在仓库根目录执行。首次安装依赖后可离线检查。仅运行 `sh contracts/v1/test-interop.sh` 时仍无需 npm 依赖。
+
+```sh
+cargo fetch --locked
+npm --prefix contracts/v1 ci --ignore-scripts --no-fund --no-audit
+cargo test --workspace --all-features --frozen
+sh contracts/v1/test-interop.sh --schema
+```
+
+| P0 | 验收范围 |
+| --- | --- |
+| 01 · 终端尺寸 | 从 [HTTP 申请经授权到 PTY 和就绪回显](../../crates/dn7-protocol/tests/exchange.rs)，覆盖 137×43、91×27、尺寸缺失和替换 |
+| 02 · 响应丢失 | [再次投递旧的签发和兑换响应](../../crates/dn7-protocol/tests/recovery.rs)，拒绝同键更换设备，最多一个可用授权和一个 PTY |
+| 03 · 关闭竞态 | [取消与就绪的两种顺序](../../crates/dn7-protocol/tests/session.rs)、仅清理一次、[满窗口撤销与非法回执](../../crates/dn7-protocol/tests/flow.rs) |
+| 04 · 跨端解析 | [Rust](../../crates/dn7-protocol/tests/interop.rs) → [TypeScript](interop.test.ts) → Rust 往返原始 JSON 和 PTY 字节，Ajv 校验两端序列化结果与 Schema 是否一致。每种进度状态均有报告与响应样例，包括 [`failed` 报告](fixtures/valid/upstream/progress-failed.json)和[对应的确认](fixtures/valid/downstream/progressed-failed.json) |
+
+修改通信类型后执行 `cargo run --frozen -q -p dn7-protocol --features schema --example export_schema > contracts/v1/schema.json`，检查差异并同步更新样例及双语说明。CI 将仓库中的文件与 [Rust 生成器](../../crates/dn7-protocol/src/v1/schema.rs)输出逐字比较。不兼容的改动需要升级协议主版本。

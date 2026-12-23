@@ -17,8 +17,15 @@ pub enum InvalidTerminalSize {
 
 /// Initial PTY dimensions or a resize request, measured in character cells.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(
+    feature = "schema",
+    derive(schemars::JsonSchema),
+    schemars(deny_unknown_fields)
+)]
 pub struct TerminalSize {
+    #[cfg_attr(feature = "schema", schemars(range(min = 1, max = TerminalSize::MAX_COLS)))]
     cols: u16,
+    #[cfg_attr(feature = "schema", schemars(range(min = 1, max = TerminalSize::MAX_ROWS)))]
     rows: u16,
 }
 

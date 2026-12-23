@@ -8,7 +8,7 @@
 
 DN7 Core gives DN7 Server, Relay and Agent a shared set of Rust types for validated input and protocol errors. Applications link these libraries directly. No separate deployment is required.
 
-**M1.3** adds the first [terminal protocol contract](contracts/v1/README.md), direction-specific codecs, session and lease transitions, and byte flow control. Both crates are unpublished. The tests run in memory. Live SSH and service integration follow in later milestones.
+**M1.4** adds a [V1 implementation reference](contracts/v1/protocol.md), a [generated JSON Schema](contracts/v1/schema.json) and compatibility tests for the terminal and control links. Both crates are unpublished. Tests simulate the Server and Relay in memory. Live SSH and service integration follow in later milestones.
 
 ## Workspace
 
@@ -62,7 +62,7 @@ cargo doc --workspace --no-deps --frozen
 
 Once the toolchain and locked dependencies are cached, checks and tests run offline without a database, SSH host or DN7 service. [CI](.github/workflows/ci.yml) checks the pinned toolchain and Rust 1.96.0 on macOS and Linux. To test the minimum version locally, install it with `rustup toolchain install 1.96.0 --profile minimal` and run `cargo +1.96.0 test --workspace --frozen`.
 
-With Node 24, run `sh contracts/v1/test-interop.sh` for an offline Rust → TypeScript → Rust check using the [shared fixtures](contracts/v1/fixtures).
+With Node 24, run `sh contracts/v1/test-interop.sh` for an offline Rust → TypeScript → Rust check using the [shared fixtures](contracts/v1/fixtures). The [V1 acceptance checks](contracts/v1/README.md#acceptance-checks) also cover the generated schema and the four P0 scenarios. The Cargo feature `schema` is off by default.
 
 ## Related projects
 

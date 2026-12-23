@@ -6,11 +6,12 @@ use dn7_types::{ByteCount, SessionId, SessionTicket, TerminalSize};
 use serde::{Deserialize, Serialize};
 
 use super::{
-    CodecError, Correlated, Failure, MAX_BINARY_BYTES, OUTPUT_WINDOW_BYTES, Reason, codec,
+    CodecError, Correlated, Failure, MAX_BINARY_BYTES, OUTPUT_WINDOW_BYTES, Reason, codec, kind,
 };
 
 /// First client message on a new terminal connection.
 #[derive(Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Attach {
     /// Session assigned by the Server.
@@ -21,6 +22,7 @@ pub struct Attach {
 
 /// Cumulative count of PTY output the client has consumed.
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Ack {
     /// Total bytes since this session became ready.
@@ -29,6 +31,7 @@ pub struct Ack {
 
 /// A request to release this terminal.
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Close {
     /// Reason supplied by the client.
@@ -38,6 +41,11 @@ pub struct Close {
 
 /// Output may begin only after this reply to the initial attach.
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "schema",
+    derive(schemars::JsonSchema),
+    schemars(deny_unknown_fields)
+)]
 pub struct Ready {
     /// The attached session.
     pub session_id: SessionId,
@@ -46,6 +54,7 @@ pub struct Ready {
     #[serde(flatten)]
     pub terminal: TerminalSize,
     /// Initial flow-control budget.
+    #[cfg_attr(feature = "schema", schemars(extend("const" = OUTPUT_WINDOW_BYTES)))]
     pub output_window_bytes: NonZeroU32,
 }
 
@@ -60,6 +69,7 @@ impl Ready {
 
 /// Final notification from the Relay.
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Closed {
     /// Why forwarding ended.
@@ -71,6 +81,7 @@ pub struct Closed {
         skip_serializing_if = "Option::is_none",
         deserialize_with = "codec::present"
     )]
+    #[cfg_attr(feature = "schema", schemars(with = "u32", range(max = u32::MAX)))]
     pub exit_code: Option<u32>,
 }
 
@@ -102,10 +113,10 @@ pub enum RelayMessage {
 pub fn decode_client(bytes: &[u8]) -> Result<ClientMessage, CodecError> {
     let f = codec::Frame::parse(bytes)?;
     match f.kind.as_str() {
-        "session.attach" => Ok(ClientMessage::Attach(f.correlated()?)),
-        "terminal.resize" => Ok(ClientMessage::Resize(f.event()?)),
-        "terminal.ack" => Ok(ClientMessage::Ack(f.event()?)),
-        "session.close" => Ok(ClientMessage::Close(f.event()?)),
+        kind::SESSION_ATTACH => Ok(ClientMessage::Attach(f.correlated()?)),
+        kind::TERMINAL_RESIZE => Ok(ClientMessage::Resize(f.event()?)),
+        kind::TERMINAL_ACK => Ok(ClientMessage::Ack(f.event()?)),
+        kind::SESSION_CLOSE => Ok(ClientMessage::Close(f.event()?)),
         _ => Err(CodecError::UnexpectedType),
     }
 }
@@ -113,10 +124,10 @@ pub fn decode_client(bytes: &[u8]) -> Result<ClientMessage, CodecError> {
 /// Encode a client message without transport framing.
 pub fn encode_client(msg: &ClientMessage) -> Result<Vec<u8>, CodecError> {
     match msg {
-        ClientMessage::Attach(v) => codec::correlated("session.attach", v),
-        ClientMessage::Resize(v) => codec::event("terminal.resize", v),
-        ClientMessage::Ack(v) => codec::event("terminal.ack", v),
-        ClientMessage::Close(v) => codec::event("session.close", v),
+        ClientMessage::Attach(v) => codec::correlated(kind::SESSION_ATTACH, v),
+        ClientMessage::Resize(v) => codec::event(kind::TERMINAL_RESIZE, v),
+        ClientMessage::Ack(v) => codec::event(kind::TERMINAL_ACK, v),
+        ClientMessage::Close(v) => codec::event(kind::SESSION_CLOSE, v),
     }
 }
 
@@ -124,13 +135,13 @@ pub fn encode_client(msg: &ClientMessage) -> Result<Vec<u8>, CodecError> {
 pub fn decode_relay(bytes: &[u8]) -> Result<RelayMessage, CodecError> {
     let f = codec::Frame::parse(bytes)?;
     match f.kind.as_str() {
-        "session.ready" => {
+        kind::SESSION_READY => {
             let ready = f.correlated::<Ready>()?;
             ready.payload.check()?;
             Ok(RelayMessage::Ready(ready))
         }
-        "session.closed" => Ok(RelayMessage::Closed(f.event()?)),
-        "error" => Ok(RelayMessage::Error(f.failure()?)),
+        kind::SESSION_CLOSED => Ok(RelayMessage::Closed(f.event()?)),
+        kind::ERROR => Ok(RelayMessage::Error(f.failure()?)),
         _ => Err(CodecError::UnexpectedType),
     }
 }
@@ -140,9 +151,9 @@ pub fn encode_relay(msg: &RelayMessage) -> Result<Vec<u8>, CodecError> {
     match msg {
         RelayMessage::Ready(v) => {
             v.payload.check()?;
-            codec::correlated("session.ready", v)
+            codec::correlated(kind::SESSION_READY, v)
         }
-        RelayMessage::Closed(v) => codec::event("session.closed", v),
+        RelayMessage::Closed(v) => codec::event(kind::SESSION_CLOSED, v),
         RelayMessage::Error(v) => codec::failure(v),
     }
 }

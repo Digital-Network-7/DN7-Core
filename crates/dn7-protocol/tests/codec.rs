@@ -198,10 +198,49 @@ fn grants_require_authorized_fields_and_public_ssh_shape() -> Result {
 }
 
 #[test]
+fn addresses_reject_malformed_a_labels_and_raw_unicode_in_both_directions() -> Result {
+    let mut issued = http::decode_issued(ISSUED.as_bytes())?;
+    let mut grant = control::decode_server(GRANT.as_bytes())?;
+    for name in [
+        "xn--a.example.invalid",
+        "ssh.XN--A.example.invalid",
+        "bücher.example.invalid",
+    ] {
+        issued.relay_url = format!("wss://{name}/ws/v1/terminal");
+        assert_eq!(
+            http::encode_issued(&issued),
+            Err(CodecError::InvalidMessage)
+        );
+        let raw = ISSUED.replace("relay.example.invalid", name);
+        assert!(matches!(
+            http::decode_issued(raw.as_bytes()),
+            Err(CodecError::InvalidMessage)
+        ));
+
+        let control::ServerMessage::Accepted(msg) = &mut grant else {
+            return Err("expected accepted grant".into());
+        };
+        let control::Target::PublicSsh { host, .. } = &mut msg.payload.target;
+        *host = name.into();
+        assert_eq!(
+            control::encode_server(&grant),
+            Err(CodecError::InvalidMessage)
+        );
+        let raw = GRANT.replace("host.example.invalid", name);
+        assert_eq!(
+            control::decode_server(raw.as_bytes()),
+            Err(CodecError::InvalidMessage)
+        );
+    }
+    Ok(())
+}
+
+#[test]
 fn session_responses_accept_only_the_v1_wss_endpoint() -> Result {
     let mut issued = http::decode_issued(ISSUED.as_bytes())?;
     for url in [
         "wss://relay.example.invalid:8443/ws/v1/terminal",
+        "wss://relay.XN--BCHER-KVA.example.invalid:8443/ws/v1/terminal",
         "wss://[2001:db8::1]/ws/v1/terminal",
     ] {
         issued.relay_url = url.into();

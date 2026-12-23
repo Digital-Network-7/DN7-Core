@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 /// POST body for a new terminal.
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct CreateSession {
     /// Saved device reference. The client cannot supply a target address.
@@ -22,11 +23,13 @@ pub struct CreateSession {
 
 /// Successful HTTP response. Never log its serialized representation.
 #[derive(Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Issued {
     /// New terminal connection identifier.
     pub session_id: SessionId,
     /// Trusted Server assignment. The application checks the deployment allowlist.
+    #[cfg_attr(feature = "schema", schemars(schema_with = "super::schema::relay_url"))]
     pub relay_url: String,
     /// Presented only as part of session.attach.
     pub ticket: SessionTicket,
@@ -92,6 +95,10 @@ pub(super) fn valid_host(host: &str) -> bool {
                     .bytes()
                     .all(|b| b.is_ascii_alphanumeric() || b == b'-')
         })
+        // Validate xn-- labels with the URL Standard's IDNA rules only after
+        // checking the raw ASCII spelling. Keep the original case on the wire.
+        && idna::domain_to_ascii_cow(host.as_bytes(), idna::AsciiDenyList::URL)
+            .is_ok_and(|ascii| ascii.eq_ignore_ascii_case(host))
 }
 
 /// Decode a session request body.

@@ -76,7 +76,7 @@ impl RelaySession {
     pub fn buffer_output(&mut self, len: usize) -> Result<(), FlowError> {
         if !matches!(
             self.state(),
-            RelayState::Connecting | RelayState::AwaitingReady
+            RelayState::OpeningPty | RelayState::AwaitingReady
         ) {
             return Err(FlowError::InvalidState);
         }
@@ -207,11 +207,7 @@ mod tests {
     use super::*;
 
     fn reserve_last_byte() -> Result<RelaySession, Box<dyn std::error::Error>> {
-        let mut relay = RelaySession::default();
-        relay.attach()?;
-        relay.accepted()?;
-        relay.pty_ready()?;
-        relay.ready_sent()?;
+        let mut relay = RelaySession::forwarding_for_test();
         relay.flow.reserved_end = ByteCount::new(u64::MAX - 1);
         relay.flow.committed = relay.flow.reserved_end;
         relay.flow.consumed = relay.flow.committed;

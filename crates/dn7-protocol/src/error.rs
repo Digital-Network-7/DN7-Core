@@ -63,7 +63,14 @@ error_codes! {
 
 /// The body of an error message. It carries no diagnostic text or credentials.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[cfg_attr(
+    feature = "schema",
+    derive(schemars::JsonSchema),
+    schemars(deny_unknown_fields)
+)]
 pub struct ErrorPayload {
+    // Unknown string codes are accepted on input and mapped to a generic failure.
+    #[cfg_attr(feature = "schema", schemars(with = "String"))]
     code: ErrorCode,
     fatal: bool,
     retryable: bool,

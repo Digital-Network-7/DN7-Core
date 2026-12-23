@@ -1,5 +1,6 @@
-// Independent checks for the M1.3 examples. Run with Node 24, without npm.
+// Independent V1 wire checks. Run with Node 24, without npm.
 import assert from "node:assert/strict";
+import { isUtf8 } from "node:buffer";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { isIP, isIPv6 } from "node:net";
 import { join } from "node:path";
@@ -20,7 +21,7 @@ const u64: Check = x => typeof x === "string" && /^(0|[1-9]\d{0,19})$/.test(x) &
 
 const token: Check = x => typeof x === "string" && /^[!-~]+$/.test(x);
 const port = integer(1, 65535);
-const host: Check = x => {
+const rawHost = (x: unknown): x is string => {
   if (typeof x !== "string" || x.length > 253 || x.includes("%")) return false;
   if (isIP(x)) return true;
   const labels = x.split(".");
@@ -28,13 +29,16 @@ const host: Check = x => {
   if (/^(?:[0-9]+|0x[0-9a-f]*)$/i.test(labels.at(-1)!)) return false;
   return labels.every(label => /^[a-z0-9-]{1,63}$/i.test(label) && !label.startsWith("-") && !label.endsWith("-"));
 };
+// Check IDNA only after validating the literal host. SSH uses bare IPs.
+const host: Check = x => rawHost(x) && (isIP(x) !== 0 || URL.canParse("wss://" + x));
 const relayUrl: Check = x => {
   if (typeof x !== "string") return false;
   // Inspect the raw authority before any URL normalization can erase an empty port.
   const parts = /^wss:\/\/(?:\[([0-9a-fA-F:.]+)\]|([a-zA-Z0-9.-]+))(?::([0-9]+))?\/ws\/v1\/terminal$/.exec(x);
   if (!parts) return false;
   const [, ipv6, name, rawPort] = parts;
-  return (ipv6 ? isIPv6(ipv6) : host(name)) && (rawPort === undefined || port(Number(rawPort)));
+  return (ipv6 ? isIPv6(ipv6) : rawHost(name)) &&
+    (rawPort === undefined || port(Number(rawPort))) && URL.canParse(x);
 };
 const timestamp: Check = x => typeof x === "string" && x.length === 24 &&
   Number.isFinite(Date.parse(x)) && new Date(x).toISOString() === x;
@@ -90,7 +94,7 @@ function decode(direction: string, bytes: Buffer): Fields {
     assert(!Array.isArray(v));
     assert(key.isWellFormed());
     if (typeof v === "string") assert(v.isWellFormed());
-    if (typeof v === "number") assert.match(context.source!, /^(0|[1-9]\d*)$/);
+    if (typeof v === "number") assert.match(context.source!, /^(0|[1-9]\d*)$/, "invalid integer token");
     if (object(v)) members += Object.keys(v).length;
     return v;
   });
@@ -123,12 +127,21 @@ function decode(direction: string, bytes: Buffer): Fields {
 }
 
 function encode(value: Fields): Buffer {
+  if (Object.hasOwn(value, "relay_url")) assert(relayUrl(value.relay_url), "invalid relay URL");
+  if (value.type === "grant.accepted") {
+    assert(payloads["downstream/grant.accepted"](value.payload), "invalid grant");
+  }
   if (value.type === "error") {
     const failure = value.payload;
     assert(object(failure) && typeof failure.code === "string" && knownErrorCodes.has(failure.code),
       "unknown error codes are receive-only");
   }
   return Buffer.from(JSON.stringify(value));
+}
+
+function validateChunk(bytes: Buffer): Buffer {
+  assert(bytes.length <= 32 * 1024, "oversized PTY message");
+  return bytes;
 }
 
 const root = join(import.meta.dirname, "fixtures");
@@ -154,8 +167,40 @@ for (const { direction, name, bytes } of readCases(join(root, "valid"))) {
   });
 }
 for (const { direction, name, bytes } of readCases(join(root, "invalid"))) {
-  test("reject " + name, () => assert.throws(() => decode(direction, bytes)));
+  test("reject " + name, () => {
+    if (name.endsWith("wrong-direction.json")) {
+      assert.throws(() => decode(direction, bytes), /unknown type or direction/);
+    } else if (name.includes("duplicate-")) {
+      assert.throws(() => decode(direction, bytes), /duplicate key/);
+    } else if (name.endsWith("decimal-cols.json") || name.endsWith("exponent-rows.json")) {
+      assert.throws(() => decode(direction, bytes), /invalid integer token/);
+    } else {
+      assert.throws(() => decode(direction, bytes));
+    }
+  });
 }
+
+test("reject malformed A-labels and raw Unicode before encoding or decoding addresses", () => {
+  const issued = structuredClone(samples.get("issued/issued.json")!);
+  const grant = structuredClone(samples.get("downstream/accepted.json")!);
+  const target = (grant.payload as Fields).target as Fields;
+  for (const name of ["xn--a.example.invalid", "ssh.XN--A.example.invalid", "bücher.example.invalid"]) {
+    issued.relay_url = "wss://" + name + "/ws/v1/terminal";
+    target.host = name;
+    assert.throws(() => encode(issued), /invalid relay URL/);
+    assert.throws(() => encode(grant), /invalid grant/);
+    assert.throws(() => decode("issued", Buffer.from(JSON.stringify(issued))));
+    assert.throws(() => decode("downstream", Buffer.from(JSON.stringify(grant))));
+  }
+});
+
+test("reject invalid UTF-8 inside an otherwise valid ticket", () => {
+  const raw = readFileSync(join(root, "valid/client/attach.json"));
+  const start = raw.indexOf("EXAMPLE_ONLY");
+  assert(start >= 0);
+  raw[start] = 0xff;
+  assert.throws(() => decode("client", raw), { code: "ERR_ENCODING_INVALID_ENCODED_DATA" });
+});
 
 for (const { direction, name, bytes } of readCases(join(root, "receive-only"))) {
   test("preserve fatal and disable retries for " + name, () => {
@@ -220,25 +265,68 @@ test("follow one session through the HTTP, terminal and control exchanges", () =
   assert.equal(body("client/ack").consumed_bytes, "3");
   assert.equal(body("client/ack-max").consumed_bytes, String(2n ** 64n - 1n));
   assert.equal(body("downstream/renewed").renew_seq, body("upstream/renew").renew_seq);
-  for (const [i, state] of ["connecting", "ready", "closing", "closed"].entries()) {
+  function checkProgress(state: string, seq: number) {
     const suffix = state === "ready" ? "" : "-" + state;
     const report = "upstream/progress" + suffix, reply = "downstream/progressed" + suffix;
     pair(report, reply);
+    assert.equal(get(report).type, "session.progress");
+    assert.equal(get(reply).type, "session.progressed");
     assert.equal(body(report).state, state);
-    assert.equal(body(report).seq, String(i + 1));
+    assert.equal(body(report).seq, String(seq));
     assert.deepEqual(body(report), body(reply));
+  }
+  for (const [i, state] of ["connecting", "ready", "closing", "closed"].entries()) {
+    checkProgress(state, i + 1);
+  }
+  // A separate setup failure branches from connecting, before ready.
+  checkProgress("failed", 2);
+});
+
+test("invalid progress fixtures change only the reported state", () => {
+  for (const prefix of ["upstream/progress", "downstream/progressed"]) {
+    const valid = samples.get(prefix + "-connecting.json")!;
+    assert(object(valid.payload));
+    for (const state of ["issued", "attaching"]) {
+      const file = join(root, "invalid", prefix + "-" + state + ".json");
+      const invalid = JSON.parse(readFileSync(file, "utf8"));
+      assert.deepEqual(invalid, { ...valid, payload: { ...valid.payload, state } });
+    }
   }
 });
 
 const { DN7_INTEROP_IN: input, DN7_INTEROP_OUT: output } = process.env;
+const vectors = JSON.parse(readFileSync(join(import.meta.dirname, "vectors/pty-chunks.json"), "utf8"));
+for (const direction of ["client", "relay"]) {
+  test("preserve PTY bytes and message boundaries from " + direction, () => {
+    const chunks: Buffer[] = vectors[direction].map((hex: string) => {
+      assert.match(hex, /^(?:[0-9a-f]{2})+$/);
+      return Buffer.from(hex, "hex");
+    });
+    assert.equal(chunks.length, 3);
+    assert(chunks.every(chunk => !isUtf8(chunk)));
+    assert(isUtf8(Buffer.concat(chunks.slice(0, 2))));
+    const boundary = Buffer.alloc(32 * 1024 + 1);
+    for (let i = 0; i < boundary.length; i++) boundary[i] = i & 0xff;
+    assert.throws(() => validateChunk(boundary), /oversized PTY/);
+    chunks.push(boundary.subarray(0, -1));
+    if (output) mkdirSync(join(output, "pty", direction), { recursive: true });
+    for (const [index, expected] of chunks.entries()) {
+      const name = join("pty", direction, index + ".bin");
+      const bytes = validateChunk(input ? readFileSync(join(input, name)) : expected);
+      assert.deepEqual(bytes, expected, name);
+      if (output) writeFileSync(join(output, name), bytes);
+    }
+  });
+}
+
 if (input || output) test("re-encode Rust exports for verification by Rust", () => {
   assert(input && output);
-  const cases = [...readCases(input)];
+  const cases = [...readCases(join(input, "json"))];
   assert.equal(cases.length, samples.size);
   for (const { direction, name, bytes } of cases) {
     const value = decode(direction, bytes);
     assert.deepEqual(value, samples.get(name), name);
-    mkdirSync(join(output, direction), { recursive: true });
-    writeFileSync(join(output, name), encode(value));
+    mkdirSync(join(output, "json", direction), { recursive: true });
+    writeFileSync(join(output, "json", name), encode(value));
   }
 });

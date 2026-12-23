@@ -8,7 +8,7 @@
 
 DN7 Core 为 DN7 Server、Relay 和 Agent 提供共用的 Rust 类型，统一输入校验和协议错误的表示方式。各应用直接依赖这些库，无需单独部署服务。
 
-**M1.3** 已加入首版[终端通信协议](contracts/v1/README.zh-CN.md)、分方向编解码、会话和租约状态转换及字节流量控制。两个库尚未发布。测试在内存中运行，真实 SSH 与服务联调安排在后续阶段。
+**M1.4** 新增 [V1 实现参考](contracts/v1/protocol.zh-CN.md)、[自动生成的 JSON Schema](contracts/v1/schema.json) 以及终端和控制链路的兼容性测试。两个库尚未发布。测试在内存中模拟 Server 和 Relay，真实 SSH 与服务联调安排在后续阶段。
 
 ## 工作区
 
@@ -62,7 +62,7 @@ cargo doc --workspace --no-deps --frozen
 
 工具链和锁定的依赖缓存完成后，检查与测试可离线运行，无需数据库、SSH 主机或 DN7 服务。[CI](.github/workflows/ci.yml) 覆盖 macOS 和 Linux，分别使用固定开发版本与 Rust 1.96.0。若要在本地验证最低版本，可运行 `rustup toolchain install 1.96.0 --profile minimal`，再执行 `cargo +1.96.0 test --workspace --frozen`。
 
-安装 Node 24 后，可运行 `sh contracts/v1/test-interop.sh`，用[共享样例](contracts/v1/fixtures)离线验证 Rust → TypeScript → Rust 的双向转换。
+安装 Node 24 后，可运行 `sh contracts/v1/test-interop.sh`，用[共享样例](contracts/v1/fixtures)离线验证 Rust → TypeScript → Rust 的双向转换。[V1 验收检查](contracts/v1/README.zh-CN.md#验收检查)还包含生成的 Schema 和四组 P0 场景。Cargo 的 `schema` 功能默认关闭。
 
 ## 相关项目
 

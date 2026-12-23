@@ -13,6 +13,8 @@ repository = "https://github.com/Digital-Network-7/DN7-Core"
 dn7-types = { path = "crates/dn7-types" }
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 http = "1"
+idna = "1"
+schemars = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"

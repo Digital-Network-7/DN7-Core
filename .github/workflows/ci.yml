@@ -36,17 +36,21 @@ jobs:
         if: matrix.toolchain == 'pinned'
         run: cargo fmt --all -- --check
       - run: cargo check --workspace --all-targets --frozen
+      - run: cargo check --workspace --all-targets --all-features --frozen
       - name: Lint
         if: matrix.toolchain == 'pinned'
-        run: cargo clippy --workspace --all-targets --frozen -- -D warnings
+        run: cargo clippy --workspace --all-targets --all-features --frozen -- -D warnings
       - run: cargo test --workspace --frozen
-      - run: cargo doc --workspace --no-deps --frozen
+      - run: cargo test --workspace --all-features --frozen
+      - run: cargo doc --workspace --all-features --no-deps --frozen
       - name: Set up Node for the independent TypeScript checks
         if: matrix.os == 'ubuntu-latest' && matrix.toolchain == 'pinned'
         uses: actions/setup-node@v7
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Round-trip the V1 fixtures through Rust and TypeScript
+      - name: Validate V1 wire bytes, serialized messages and the published schema
         if: matrix.os == 'ubuntu-latest' && matrix.toolchain == 'pinned'
-        run: sh contracts/v1/test-interop.sh
+        run: |
+          npm --prefix contracts/v1 ci --ignore-scripts --no-fund --no-audit
+          sh contracts/v1/test-interop.sh --schema

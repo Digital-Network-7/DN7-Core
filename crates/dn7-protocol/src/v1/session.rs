@@ -3,14 +3,17 @@
 //! The caller binds events to the authenticated session, lease and request,
 //! checks deadlines and serializes changes to each instance.
 
-use std::fmt;
+use std::{fmt, time::Duration};
 
-use dn7_types::SequenceNumber;
+use dn7_types::{RequestId, SequenceNumber};
 use serde::{Deserialize, Deserializer, Serialize, de};
 use thiserror::Error;
 
 use super::{
+    Correlated,
+    control::{Accepted, Progress, ServerMessage},
     flow::{Flow, FlowError},
+    lease::{LeaseError, RelayLease},
     terminal::ClientMessage,
 };
 
@@ -77,6 +80,12 @@ pub enum StateError {
     /// A report is stale or changes the meaning of a sequence number.
     #[error("invalid progress sequence")]
     InvalidSequence,
+    /// The Server denied setup or did not echo the exact connecting report.
+    #[error("unconfirmed connecting report")]
+    Unconfirmed,
+    /// The connection's lease could not authorize this setup step.
+    #[error(transparent)]
+    Lease(#[from] LeaseError),
 }
 
 /// A local Server deadline, independent of Relay progress messages.
@@ -227,8 +236,12 @@ pub enum RelayState {
     AwaitingAttach,
     /// Waiting for a positive redemption response.
     AwaitingGrant,
-    /// Establishing the target connection and PTY.
+    /// A grant arrived. Do not contact the target before the Server confirms.
+    AwaitingConnectingAck,
+    /// The Server confirmed setup. Verify the host and authenticate.
     Connecting,
+    /// The application has permission to start one PTY request.
+    OpeningPty,
     /// Waiting for server confirmation and delivery of the ready message.
     AwaitingReady,
     /// Binary messages are allowed in both directions.
@@ -243,10 +256,20 @@ pub enum RelayState {
 #[derive(Debug, Default)]
 pub struct RelaySession {
     state: RelayState,
+    // Keep the session and lease binding until the PTY request starts.
+    connecting: Option<Correlated<Progress>>,
     pub(super) flow: Flow,
 }
 
 impl RelaySession {
+    #[cfg(test)]
+    pub(super) fn forwarding_for_test() -> Self {
+        Self {
+            state: RelayState::Forwarding,
+            ..Self::default()
+        }
+    }
+
     /// Current relay phase.
     pub fn state(&self) -> RelayState {
         self.state
@@ -285,14 +308,80 @@ impl RelaySession {
             .inspect_err(|_| self.stop())
     }
 
-    /// Start connecting only on an explicit, matching grant acceptance.
-    pub fn accepted(&mut self) -> Result<(), StateError> {
-        self.advance(RelayState::AwaitingGrant, RelayState::Connecting)
+    /// After matching the grant, send the returned report with a fresh ID.
+    /// The grant alone does not permit contacting the target.
+    pub fn accepted(
+        &mut self,
+        grant: &Accepted,
+        request_id: RequestId,
+    ) -> Result<Correlated<Progress>, StateError> {
+        self.advance(RelayState::AwaitingGrant, RelayState::AwaitingConnectingAck)?;
+        let report = Correlated {
+            request_id,
+            payload: Progress {
+                session_id: grant.session_id,
+                session_lease_id: grant.session_lease_id,
+                state: SessionState::Connecting,
+                seq: SequenceNumber::new(1),
+            },
+        };
+        self.connecting = Some(report);
+        Ok(report)
+    }
+
+    fn check_setup_lease(
+        &mut self,
+        lease: &mut RelayLease,
+        now: Duration,
+    ) -> Result<(), StateError> {
+        let binding = self
+            .connecting
+            .ok_or(StateError::InvalidTransition)?
+            .payload;
+        lease
+            .check_ids(binding.session_id, binding.session_lease_id)
+            .and_then(|()| lease.check(now))
+            .inspect_err(|_| self.stop())?;
+        Ok(())
+    }
+
+    /// Pass the authenticated reply routed to this request. A denial, mismatch
+    /// or invalid lease ends setup. Only success permits the first target I/O.
+    /// Call [Self::stop] on timeout, decode failure or control disconnect.
+    pub fn confirm_connecting(
+        &mut self,
+        reply: &ServerMessage,
+        lease: &mut RelayLease,
+        now: Duration,
+    ) -> Result<(), StateError> {
+        if self.state != RelayState::AwaitingConnectingAck {
+            return Err(StateError::InvalidTransition);
+        }
+        if !matches!(reply, ServerMessage::Progressed(ack) if self.connecting.as_ref() == Some(ack))
+        {
+            self.stop();
+            return Err(StateError::Unconfirmed);
+        }
+        self.check_setup_lease(lease, now)?;
+        self.state = RelayState::Connecting;
+        Ok(())
+    }
+
+    /// After host verification and authentication, call immediately before
+    /// requesting the PTY. Start the request exactly once on success.
+    pub fn begin_pty(&mut self, lease: &mut RelayLease, now: Duration) -> Result<(), StateError> {
+        if self.state != RelayState::Connecting {
+            return Err(StateError::InvalidTransition);
+        }
+        self.check_setup_lease(lease, now)?;
+        self.connecting = None;
+        self.state = RelayState::OpeningPty;
+        Ok(())
     }
 
     /// The PTY is ready for the relay to report progress to the server.
     pub fn pty_ready(&mut self) -> Result<(), StateError> {
-        self.advance(RelayState::Connecting, RelayState::AwaitingReady)
+        self.advance(RelayState::OpeningPty, RelayState::AwaitingReady)
     }
 
     /// The server confirmed readiness and the relay sent the client its ready message.
@@ -302,6 +391,7 @@ impl RelaySession {
 
     /// Stop before processing late callbacks, even if output is blocked.
     pub fn stop(&mut self) {
+        self.connecting = None;
         if self.state != RelayState::CleanupTaken {
             self.state = RelayState::CleanupPending;
             self.flow.discard_queued();

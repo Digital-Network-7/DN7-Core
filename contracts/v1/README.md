@@ -2,7 +2,9 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-M1.3 working contract. See the [Rust API](../../crates/dn7-protocol/src/v1) and [raw examples](fixtures). All addresses and tickets in examples are fictitious. No live SSH connection is made.
+M1.4 working contract · [Implementation reference](protocol.md) · [JSON Schema 2020-12](schema.json) · [Raw examples](fixtures) · [Rust API](../../crates/dn7-protocol/src/v1)
+
+Examples use fictitious addresses and tickets. Tests run without a live SSH connection.
 
 ## One terminal
 
@@ -20,9 +22,10 @@ Each WebSocket text message is a single UTF-8 object with `v` set to integer `1`
 
 1. Decode the original bytes with the appropriate `http`, `terminal` or `control` entry point. Preserve duplicate fields and integer tokens until validation. Reject unsupported directions and versions.
 2. Apply `RelaySession::on_client` before performing any client operation. Move the attach ticket into `PendingGrant::begin` and send the redemption on the authenticated control link. No login credentials cross that link in the samples.
-3. Match the response to the control request and session. Use the Server-provided target and dimensions. M1 supports `public_ssh` only. An unknown host key permits observation only. Check a pinned key before requesting credentials. Never automatically approve a changed key.
-4. Report `connecting` and `ready`. Match the Server acknowledgment to the original report before sending `session.ready` with the client's attach ID. Call `ready_sent` only after sending the message. Preserve welcome output in order.
-5. Check the lease before forwarding. On cancellation, revocation, timeout or disconnect, stop forwarding and claim cleanup once. Never replay terminal input. A new connection uses a new session.
+3. Match `grant.accepted` to the redemption and session, then start the lease. Send the [connecting report](fixtures/valid/upstream/progress-connecting.json) returned by `accepted(&grant, fresh_request_id)`. Before any target I/O, `confirm_connecting` must verify the [Server acknowledgment](fixtures/valid/downstream/progressed-connecting.json) and the live lease.
+4. Use the Server's `public_ssh` target. An unknown host key permits observation only. Verify a pinned key before requesting credentials and stop on a changed key. After authentication, call `begin_pty` to recheck the lease immediately before requesting one PTY with the granted dimensions.
+5. On success call `pty_ready`, report `ready` and match the Server acknowledgment. Check the lease, send `session.ready` with the client's attach ID, then call `ready_sent` and drain welcome output in order.
+6. Check the lease before forwarding. On cancellation, revocation, error, timeout or disconnect, stop setup or forwarding and claim cleanup once. Never replay terminal input. A new connection uses a new session.
 
 ## Limits and recovery
 
@@ -41,10 +44,34 @@ If a Relay disappears, the Server can finish locally. Recheck the active deadlin
 
 Call `send_output` before queuing each write and `commit_output` in order after transport success. Stop on write failure. Both pending and unacknowledged writes occupy the window. Only committed bytes may be acknowledged.
 
-Relay URLs use ASCII DNS names or IP literals, with brackets around IPv6. An explicit port must consist of ASCII digits and represent 1–65535. SSH targets carry a separate port and use unbracketed IPv6. Reject shorthand IPv4 and ambiguous numeric DNS suffixes.
+Relay URLs use ASCII DNS names or IP literals, with brackets around IPv6. An explicit port must consist of ASCII digits and represent 1–65535. SSH targets carry a separate port and use unbracketed IPv6. Reject shorthand IPv4 and ambiguous numeric DNS suffixes. For both WSS and SSH, validate ASCII DNS names with IDNA after checking the raw spelling. Rust uses `idna` and TypeScript uses the WHATWG URL parser. Invalid `xn--` labels can pass the schema.
 
 The application also owns DNS and egress checks, host key verification, credential delivery, SSH, sockets, the byte queues, durable storage and quota enforcement. `budget_ref` is an opaque reference. The Core codec cannot establish trust in a URL, a key or a caller.
 
-## Run the examples
+## Using the schema
 
-From the repository root, with Rust dependencies cached and Node 24 installed, run `sh contracts/v1/test-interop.sh`. No npm packages are needed. Rust checks all raw fixtures and exports the valid ones. An independent TypeScript test verifies the samples, checks message relationships and returns its output for a second Rust pass. These tests cover the shared examples. Schema generation and broader compatibility tests are planned for M1.4.
+WebApp and MiniApp can consume [schema.json](schema.json) directly. Select the definition for the expected sender, such as `#/$defs/client` or `#/$defs/downstream`. The six names match the fixture directories above. The root accepts all six directions. An error may appear on either response link.
+
+1. Limit incoming bytes and check the raw JSON. Duplicate keys, numeric spellings and invalid Unicode must be rejected before a parser can lose that information.
+2. Validate the parsed value against its direction. The [schema tests](schema.test.ts) explicitly identify raw examples that look valid after parsing.
+3. Enforce the [semantic and state rules](protocol.md), including exact address and calendar validation, encoded ticket size, authorization, message ordering and byte credit. [Binary data](vectors/pty-chunks.json) bypasses JSON.
+
+## Acceptance checks
+
+Run from the repository root with Rust and Node 24. After the one-time dependency installs, the checks run offline. The short command `sh contracts/v1/test-interop.sh` still works without npm packages.
+
+```sh
+cargo fetch --locked
+npm --prefix contracts/v1 ci --ignore-scripts --no-fund --no-audit
+cargo test --workspace --all-features --frozen
+sh contracts/v1/test-interop.sh --schema
+```
+
+| P0 | Coverage |
+| --- | --- |
+| 01 · PTY dimensions | [HTTP request → grant → PTY → ready](../../crates/dn7-protocol/tests/exchange.rs) at 137×43 and 91×27, missing and substituted dimensions |
+| 02 · Lost replies | [Replay old HTTP and grant responses](../../crates/dn7-protocol/tests/recovery.rs), reject a different device on the same key, at most one grant and one PTY |
+| 03 · Shutdown races | [Both orders of cancellation and readiness](../../crates/dn7-protocol/tests/session.rs), one cleanup, [revocation at full capacity and invalid ACKs](../../crates/dn7-protocol/tests/flow.rs) |
+| 04 · Interoperability | [Rust](../../crates/dn7-protocol/tests/interop.rs) → [TypeScript](interop.test.ts) → Rust for raw JSON and PTY bytes. Ajv checks both serialized outputs against the schema. Every progress state has a report and reply, including the [`failed` report](fixtures/valid/upstream/progress-failed.json) and [its acknowledgment](fixtures/valid/downstream/progressed-failed.json). |
+
+After a wire type changes, run `cargo run --frozen -q -p dn7-protocol --features schema --example export_schema > contracts/v1/schema.json`. Review the diff and update examples and both languages together. CI compares the published file with the [Rust generator](../../crates/dn7-protocol/src/v1/schema.rs). An incompatible change requires a new protocol major.

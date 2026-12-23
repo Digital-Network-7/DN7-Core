@@ -1,5 +1,7 @@
 //! Server and relay transition tests with no network or clock.
 
+mod support;
+
 use std::sync::{
     Barrier, Mutex,
     atomic::{AtomicUsize, Ordering},
@@ -208,24 +210,22 @@ fn fatal_failure_after_ready_is_terminal() -> Result<(), StateError> {
 }
 
 #[test]
-fn stop_wins_over_late_callbacks_and_cleanup_can_be_claimed_only_once() -> Result<(), StateError> {
-    for stage in 0..=4 {
-        let mut relay = RelaySession::default();
-        for event in [
-            RelaySession::attach,
-            RelaySession::accepted,
-            RelaySession::pty_ready,
-            RelaySession::ready_sent,
-        ]
-        .into_iter()
-        .take(stage)
-        {
-            event(&mut relay)?;
-        }
+fn stop_wins_over_late_callbacks_and_cleanup_can_be_claimed_only_once()
+-> Result<(), Box<dyn std::error::Error>> {
+    for stage in [
+        RelayState::AwaitingAttach,
+        RelayState::AwaitingGrant,
+        RelayState::AwaitingConnectingAck,
+        RelayState::Connecting,
+        RelayState::OpeningPty,
+        RelayState::AwaitingReady,
+        RelayState::Forwarding,
+    ] {
+        let mut relay = support::relay_at(stage)?;
+        assert_eq!(relay.state(), stage);
         assert!(!relay.take_cleanup());
         relay.stop();
         relay.revoke();
-        assert!(relay.accepted().is_err());
         assert!(relay.pty_ready().is_err());
         assert!(relay.ready_sent().is_err());
         assert_eq!(relay.state(), RelayState::CleanupPending);
@@ -239,14 +239,22 @@ fn stop_wins_over_late_callbacks_and_cleanup_can_be_claimed_only_once() -> Resul
 }
 
 #[test]
-fn relay_requires_one_attach_and_an_explicit_grant() -> Result<(), StateError> {
+fn relay_requires_one_attach_and_an_explicit_grant() -> Result<(), Box<dyn std::error::Error>> {
+    use dn7_protocol::v1::control::{self, ServerMessage};
+    let ServerMessage::Accepted(grant) = control::decode_server(include_bytes!(
+        "../../../contracts/v1/fixtures/valid/downstream/accepted.json"
+    ))?
+    else {
+        return Err("expected grant".into());
+    };
+    let id = "51e63b9c-31a3-49a2-94e0-fc13c5ff86a7".parse()?;
     let mut relay = RelaySession::default();
-    assert!(relay.accepted().is_err());
+    assert!(relay.accepted(&grant.payload, id).is_err());
     relay.attach()?;
     assert!(relay.pty_ready().is_err());
     assert!(relay.ready_sent().is_err());
     assert!(relay.attach().is_err());
-    assert!(relay.accepted().is_err());
+    assert!(relay.accepted(&grant.payload, id).is_err());
     assert!(relay.take_cleanup());
     Ok(())
 }

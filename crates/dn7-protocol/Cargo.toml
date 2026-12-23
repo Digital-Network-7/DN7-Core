@@ -10,9 +10,18 @@ repository.workspace = true
 [lints]
 workspace = true
 
+[features]
+schema = ["dep:schemars", "dn7-types/schema"]
+
 [dependencies]
+schemars = { workspace = true, optional = true }
 dn7-types.workspace = true
 serde.workspace = true
 serde_json = { workspace = true, features = ["raw_value"] }
 thiserror.workspace = true
 http.workspace = true
+idna.workspace = true
+
+[[example]]
+name = "export_schema"
+required-features = ["schema"]

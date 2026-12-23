@@ -1,6 +1,8 @@
 //! In-memory transcript with distinct clients, Relay and Server. The test PTY
 //! reads only an encoded control response, never the HTTP request object.
 
+mod support;
+
 use std::{error::Error, num::NonZeroU32, time::Duration};
 
 use dn7_protocol::v1::{
@@ -9,7 +11,7 @@ use dn7_protocol::v1::{
     exchange::{ExchangeError, Issuance, PendingGrant},
     http,
     lease::{LeaseError, RelayLease},
-    session::{RelaySession, SessionState, SessionTimeout, StateError},
+    session::{RelaySession, RelayState, SessionState, SessionTimeout, StateError},
     terminal::{self, ClientMessage, Ready, RelayMessage},
 };
 use dn7_types::{RelayId, SequenceNumber, TerminalSize};
@@ -54,7 +56,7 @@ fn pending() -> Result<(PendingGrant, Correlated<control::Redeem>)> {
     Ok(PendingGrant::begin(attach, redeem()?.request_id)?)
 }
 
-fn progress(server: &mut Issuance, request: &[u8], response: &[u8]) -> Result {
+fn progress(server: &mut Issuance, request: &[u8], response: &[u8]) -> Result<Down> {
     let Up::Progress(report) = control::decode_relay(request)? else {
         return Err("expected progress".into());
     };
@@ -63,7 +65,7 @@ fn progress(server: &mut Issuance, request: &[u8], response: &[u8]) -> Result {
         return Err("expected confirmation".into());
     };
     assert_eq!(report, reply);
-    Ok(())
+    Ok(Down::Progressed(reply))
 }
 
 // Only the mock Server sees the HTTP request. The accepted fixture supplies
@@ -100,7 +102,7 @@ fn relay_open_pty(
     relay: &mut RelaySession,
     pending: PendingGrant,
     wire: &[u8],
-    mut report: impl FnMut(&[u8], &[u8]) -> Result,
+    mut report: impl FnMut(&[u8], &[u8]) -> Result<Down>,
 ) -> Result<(TerminalSize, Vec<u8>, RelayLease)> {
     let Down::Accepted(response) = control::decode_server(wire)? else {
         return Err("expected grant".into());
@@ -114,12 +116,18 @@ fn relay_open_pty(
         Duration::ZERO,
         Duration::from_millis(70),
     )?;
-    relay.accepted()?;
-    report(
-        sample!("upstream/progress-connecting"),
+    let Up::Progress(expected) = control::decode_relay(sample!("upstream/progress-connecting"))?
+    else {
+        return Err("expected connecting report".into());
+    };
+    let connecting = relay.accepted(&grant, expected.request_id)?;
+    assert_eq!(connecting, expected);
+    let ack = report(
+        &control::encode_relay(&Up::Progress(connecting))?,
         sample!("downstream/progressed-connecting"),
     )?;
-
+    relay.confirm_connecting(&ack, &mut lease, Duration::from_millis(100))?;
+    relay.begin_pty(&mut lease, Duration::from_millis(500))?;
     let pty = grant.terminal;
     relay.pty_ready()?;
     relay.buffer_output(3)?;
@@ -391,11 +399,7 @@ fn only_attach_can_start_a_connection_and_only_ready_can_resize() -> Result {
     relay.on_client(&attach)?;
     assert!(relay.on_client(&resize).is_err());
     assert!(relay.take_cleanup());
-    let mut relay = RelaySession::default();
-    relay.on_client(&attach)?;
-    relay.accepted()?;
-    relay.pty_ready()?;
-    relay.ready_sent()?;
+    let mut relay = support::relay_at(RelayState::Forwarding)?;
     relay.on_client(&resize)?;
     relay.send_output(3)?;
     relay.commit_output(3)?;

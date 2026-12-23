@@ -13,6 +13,8 @@
 //! ```
 
 mod ids;
+#[cfg(feature = "schema")]
+mod schema;
 mod terminal;
 mod text;
 mod ticket;

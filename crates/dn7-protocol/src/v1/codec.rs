@@ -1,10 +1,14 @@
 use dn7_types::RequestId;
-use serde::de::{DeserializeOwned, IntoDeserializer};
+use std::{fmt, marker::PhantomData};
+
+use serde::de::{
+    DeserializeOwned, IntoDeserializer, MapAccess, Visitor, value::MapAccessDeserializer,
+};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::value::RawValue;
 use thiserror::Error;
 
-use super::{Correlated, Failure, MAX_JSON_BYTES};
+use super::{Correlated, Failure, MAX_JSON_BYTES, kind};
 
 /// Local codec errors never include message bytes, keys or credentials.
 #[derive(Debug, Error, Clone, Copy, PartialEq, Eq)]
@@ -49,6 +53,26 @@ pub(super) fn encode<T: Serialize>(value: &T) -> Result<Vec<u8>, CodecError> {
     Ok(bytes)
 }
 
+// Internally tagged enums also accept positional arrays by default. Require
+// an object and forward each entry without collapsing duplicate field names.
+pub(super) fn tagged_object<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<T, D::Error> {
+    struct Object<T>(PhantomData<T>);
+    impl<'de, T: Deserialize<'de>> Visitor<'de> for Object<T> {
+        type Value = T;
+
+        fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("a tagged object")
+        }
+
+        fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<T, A::Error> {
+            T::deserialize(MapAccessDeserializer::new(map))
+        }
+    }
+    deserializer.deserialize_map(Object(PhantomData))
+}
+
 // Explicit null is different from an absent optional field.
 pub(super) fn present<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
     deserializer: D,
@@ -81,7 +105,7 @@ pub(super) struct Frame<T> {
 impl<'a> Frame<&'a RawValue> {
     pub fn parse(bytes: &'a [u8]) -> Result<Self, CodecError> {
         let frame: Self = object(bytes)?;
-        if frame.v != 1 {
+        if frame.v != super::VERSION {
             return Err(CodecError::UnsupportedVersion);
         }
         Ok(frame)
@@ -119,7 +143,7 @@ fn frame<T: Serialize>(
     payload: &T,
 ) -> Result<Vec<u8>, CodecError> {
     encode(&Frame {
-        v: 1,
+        v: super::VERSION,
         kind: kind.to_owned(),
         request_id,
         payload,
@@ -138,5 +162,5 @@ pub(super) fn event<T: Serialize>(kind: &str, msg: &T) -> Result<Vec<u8>, CodecE
 }
 
 pub(super) fn failure(msg: &Failure) -> Result<Vec<u8>, CodecError> {
-    frame("error", msg.request_id, &msg.payload)
+    frame(kind::ERROR, msg.request_id, &msg.payload)
 }

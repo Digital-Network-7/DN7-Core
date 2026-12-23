@@ -167,7 +167,11 @@ impl RelayLease {
         Ok(())
     }
 
-    fn check_ids(&self, session_id: SessionId, lease_id: SessionLeaseId) -> Result<(), LeaseError> {
+    pub(super) fn check_ids(
+        &self,
+        session_id: SessionId,
+        lease_id: SessionLeaseId,
+    ) -> Result<(), LeaseError> {
         if self.session_id != session_id || self.session_lease_id != lease_id {
             return Err(LeaseError::WrongLease);
         }

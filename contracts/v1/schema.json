@@ -1,0 +1,932 @@
+{
+  "$defs": {
+    "Accepted": {
+      "additionalProperties": false,
+      "description": "Result of one successful exchange. All fields come from the Server.",
+      "properties": {
+        "budget_ref": {
+          "description": "Reference to an application-managed account budget.",
+          "pattern": "^[!-~]+$",
+          "type": "string"
+        },
+        "config_version": {
+          "$ref": "#/$defs/DecimalU64",
+          "description": "Version of the saved target."
+        },
+        "device_id": {
+          "$ref": "#/$defs/UuidV4",
+          "description": "Saved target."
+        },
+        "host_key_policy": {
+          "$ref": "#/$defs/HostKeyPolicy",
+          "description": "Server-approved host key check."
+        },
+        "identity_id": {
+          "$ref": "#/$defs/UuidV4",
+          "description": "Identity reference, never login credentials."
+        },
+        "lease_ttl_ms": {
+          "description": "Validity measured conservatively from the redemption request.",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "purpose": {
+          "$ref": "#/$defs/Purpose",
+          "description": "Scope of this authorization."
+        },
+        "session_id": {
+          "$ref": "#/$defs/UuidV4",
+          "description": "Session to which this authorization is bound."
+        },
+        "session_lease_id": {
+          "$ref": "#/$defs/UuidV4",
+          "description": "Session authorization, independent of the shared budget."
+        },
+        "target": {
+          "$ref": "#/$defs/Target",
+          "description": "Authorized endpoint."
+        },
+        "terminal": {
+          "$ref": "#/$defs/TerminalSize",
+          "description": "Required initial dimensions for PTY creation."
+        }
+      },
+      "required": [
+        "session_id",
+        "device_id",
+        "identity_id",
+        "purpose",
+        "target",
+        "config_version",
+        "terminal",
+        "host_key_policy",
+        "session_lease_id",
+        "lease_ttl_ms",
+        "budget_ref"
+      ],
+      "type": "object"
+    },
+    "Ack": {
+      "additionalProperties": false,
+      "description": "Cumulative count of PTY output the client has consumed.",
+      "properties": {
+        "consumed_bytes": {
+          "$ref": "#/$defs/DecimalU64",
+          "description": "Total bytes since this session became ready."
+        }
+      },
+      "required": [
+        "consumed_bytes"
+      ],
+      "type": "object"
+    },
+    "Attach": {
+      "additionalProperties": false,
+      "description": "First client message on a new terminal connection.",
+      "properties": {
+        "session_id": {
+          "$ref": "#/$defs/UuidV4",
+          "description": "Session assigned by the Server."
+        },
+        "ticket": {
+          "$ref": "#/$defs/SessionTicket",
+          "description": "Single-use value sent only on this connection and its redemption."
+        }
+      },
+      "required": [
+        "session_id",
+        "ticket"
+      ],
+      "type": "object"
+    },
+    "Close": {
+      "additionalProperties": false,
+      "description": "A request to release this terminal.",
+      "properties": {
+        "reason": {
+          "$ref": "#/$defs/Reason",
+          "description": "Reason supplied by the client."
+        }
+      },
+      "required": [
+        "reason"
+      ],
+      "type": "object"
+    },
+    "Closed": {
+      "additionalProperties": false,
+      "description": "Final notification from the Relay.",
+      "properties": {
+        "exit_code": {
+          "description": "Exit status if the remote process supplied one.",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reason": {
+          "$ref": "#/$defs/Reason",
+          "description": "Why forwarding ended."
+        }
+      },
+      "required": [
+        "reason"
+      ],
+      "type": "object"
+    },
+    "CreateSession": {
+      "additionalProperties": false,
+      "description": "POST body for a new terminal.",
+      "properties": {
+        "device_id": {
+          "$ref": "#/$defs/UuidV4",
+          "description": "Saved device reference. The client cannot supply a target address."
+        },
+        "identity_id": {
+          "$ref": "#/$defs/UuidV4",
+          "description": "Reference to an identity authorized by the Server."
+        },
+        "purpose": {
+          "$ref": "#/$defs/Purpose",
+          "description": "Operation being requested."
+        },
+        "terminal": {
+          "$ref": "#/$defs/TerminalSize",
+          "description": "Initial PTY dimensions."
+        }
+      },
+      "required": [
+        "device_id",
+        "identity_id",
+        "purpose",
+        "terminal"
+      ],
+      "type": "object"
+    },
+    "DecimalU64": {
+      "pattern": "^(0|[1-9][0-9]{0,18}|1[0-7][0-9]{18}|18[0-3][0-9]{17}|184[0-3][0-9]{16}|1844[0-5][0-9]{15}|18446[0-6][0-9]{14}|184467[0-3][0-9]{13}|1844674[0-3][0-9]{12}|184467440[0-6][0-9]{10}|1844674407[0-2][0-9]{9}|18446744073[0-6][0-9]{8}|1844674407370[0-8][0-9]{6}|18446744073709[0-4][0-9]{5}|184467440737095[0-4][0-9]{4}|1844674407370955[0-0][0-9]{3}|18446744073709551[0-5][0-9]{2}|184467440737095516[0-0][0-9]{1}|1844674407370955161[0-4][0-9]{0}|18446744073709551615)$",
+      "type": "string"
+    },
+    "ErrorPayload": {
+      "additionalProperties": false,
+      "description": "The body of an error message. It carries no diagnostic text or credentials.",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "fatal": {
+          "type": "boolean"
+        },
+        "retryable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "code",
+        "fatal",
+        "retryable"
+      ],
+      "type": "object"
+    },
+    "HostKeyPolicy": {
+      "description": "An unknown key allows observation only. A pinned key must still be checked\nby the SSH implementation before requesting any credentials.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Report a fingerprint and end this attempt without authenticating.",
+          "properties": {
+            "kind": {
+              "const": "unknown",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Compare against the key approved for this configuration.",
+          "properties": {
+            "algorithm": {
+              "description": "SSH host key algorithm.",
+              "pattern": "^[!-~]+$",
+              "type": "string"
+            },
+            "fingerprint": {
+              "description": "Expected fingerprint supplied by the Server.",
+              "pattern": "^[!-~]+$",
+              "type": "string"
+            },
+            "kind": {
+              "const": "pinned",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "algorithm",
+            "fingerprint"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Issued": {
+      "additionalProperties": false,
+      "description": "Successful HTTP response. Never log its serialized representation.",
+      "properties": {
+        "expires_at": {
+          "$ref": "#/$defs/UtcTimestamp",
+          "description": "Ticket expiry, independent of a subsequently granted session lease."
+        },
+        "relay_url": {
+          "description": "Trusted Server assignment. The application checks the deployment allowlist.",
+          "pattern": "^wss://(?:(?:(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)*(?!(?:[0-9]+|0[xX][a-fA-F0-9]*)(?:$|[:/]))[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?|(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9]))|\\[(?:[0-9a-fA-F]{0,4}:){2}[0-9a-fA-F:.]{0,43}\\])(?::0*(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?/ws/v1/terminal$",
+          "type": "string"
+        },
+        "session_id": {
+          "$ref": "#/$defs/UuidV4",
+          "description": "New terminal connection identifier."
+        },
+        "ticket": {
+          "$ref": "#/$defs/SessionTicket",
+          "description": "Presented only as part of session.attach."
+        }
+      },
+      "required": [
+        "session_id",
+        "relay_url",
+        "ticket",
+        "expires_at"
+      ],
+      "type": "object"
+    },
+    "Progress": {
+      "additionalProperties": false,
+      "description": "Session progress and the Server's corresponding acknowledgment.",
+      "properties": {
+        "seq": {
+          "$ref": "#/$defs/DecimalU64",
+          "description": "Monotonic report sequence."
+        },
+        "session_id": {
+          "$ref": "#/$defs/UuidV4",
+          "description": "Terminal session."
+        },
+        "session_lease_id": {
+          "$ref": "#/$defs/UuidV4",
+          "description": "Current authorization."
+        },
+        "state": {
+          "description": "State reported after redemption.",
+          "enum": [
+            "connecting",
+            "ready",
+            "closing",
+            "closed",
+            "failed"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "session_lease_id",
+        "state",
+        "seq"
+      ],
+      "type": "object"
+    },
+    "Purpose": {
+      "description": "The only grant purpose supported by this terminal API.",
+      "oneOf": [
+        {
+          "const": "terminal",
+          "description": "An interactive terminal.",
+          "type": "string"
+        }
+      ]
+    },
+    "Ready": {
+      "additionalProperties": false,
+      "description": "Output may begin only after this reply to the initial attach.",
+      "properties": {
+        "cols": {
+          "maximum": 1000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "output_window_bytes": {
+          "const": 262144,
+          "description": "Initial flow-control budget.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "rows": {
+          "maximum": 500,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "session_id": {
+          "$ref": "#/$defs/UuidV4",
+          "description": "The attached session."
+        }
+      },
+      "required": [
+        "session_id",
+        "cols",
+        "rows",
+        "output_window_bytes"
+      ],
+      "type": "object"
+    },
+    "Reason": {
+      "description": "Machine-readable close and revocation reasons.",
+      "oneOf": [
+        {
+          "const": "user",
+          "description": "The user closed the terminal.",
+          "type": "string"
+        },
+        {
+          "const": "revoked",
+          "description": "The service revoked access.",
+          "type": "string"
+        },
+        {
+          "const": "exit",
+          "description": "The remote process exited.",
+          "type": "string"
+        },
+        {
+          "const": "timeout",
+          "description": "An application deadline expired.",
+          "type": "string"
+        },
+        {
+          "const": "disconnected",
+          "description": "A required connection was lost.",
+          "type": "string"
+        },
+        {
+          "const": "error",
+          "description": "An otherwise unspecified failure.",
+          "type": "string"
+        }
+      ]
+    },
+    "Redeem": {
+      "additionalProperties": false,
+      "description": "Redeem once under a fresh control request ID.",
+      "properties": {
+        "session_id": {
+          "$ref": "#/$defs/UuidV4",
+          "description": "Session presented during attach."
+        },
+        "ticket": {
+          "$ref": "#/$defs/SessionTicket",
+          "description": "The original opaque ticket."
+        }
+      },
+      "required": [
+        "session_id",
+        "ticket"
+      ],
+      "type": "object"
+    },
+    "Renew": {
+      "additionalProperties": false,
+      "description": "A request to extend an existing grant.",
+      "properties": {
+        "renew_seq": {
+          "$ref": "#/$defs/DecimalU64",
+          "description": "Monotonic renewal sequence."
+        },
+        "session_id": {
+          "$ref": "#/$defs/UuidV4",
+          "description": "Terminal session."
+        },
+        "session_lease_id": {
+          "$ref": "#/$defs/UuidV4",
+          "description": "Current authorization."
+        }
+      },
+      "required": [
+        "session_id",
+        "session_lease_id",
+        "renew_seq"
+      ],
+      "type": "object"
+    },
+    "Renewed": {
+      "additionalProperties": false,
+      "description": "One renewal acknowledgment.",
+      "properties": {
+        "lease_ttl_ms": {
+          "description": "Remaining duration in milliseconds.",
+          "maximum": 4294967295,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "renew_seq": {
+          "$ref": "#/$defs/DecimalU64",
+          "description": "Echo of the renewal sequence."
+        },
+        "session_id": {
+          "$ref": "#/$defs/UuidV4",
+          "description": "Terminal session."
+        },
+        "session_lease_id": {
+          "$ref": "#/$defs/UuidV4",
+          "description": "Current authorization."
+        }
+      },
+      "required": [
+        "session_id",
+        "session_lease_id",
+        "renew_seq",
+        "lease_ttl_ms"
+      ],
+      "type": "object"
+    },
+    "Revoked": {
+      "additionalProperties": false,
+      "description": "Unsolicited cancellation of an active grant.",
+      "properties": {
+        "reason": {
+          "$ref": "#/$defs/Reason",
+          "description": "Machine-readable reason."
+        },
+        "session_id": {
+          "$ref": "#/$defs/UuidV4",
+          "description": "Terminal session."
+        },
+        "session_lease_id": {
+          "$ref": "#/$defs/UuidV4",
+          "description": "Authorization to stop."
+        }
+      },
+      "required": [
+        "session_id",
+        "session_lease_id",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "SessionTicket": {
+      "description": "Also bound the compact UTF-8 JSON encoding including quotes and escapes.",
+      "maxLength": 4094,
+      "minLength": 1,
+      "type": "string"
+    },
+    "Target": {
+      "description": "Only public SSH targets are supported in M1. Check the resolved address\nagainst the deployment's egress policy before connecting.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "An SSH endpoint chosen by the Server.",
+          "properties": {
+            "host": {
+              "description": "DNS name or IP literal, without user information.",
+              "maxLength": 253,
+              "pattern": "^(?:(?:(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)*(?!(?:[0-9]+|0[xX][a-fA-F0-9]*)(?:$|[:/]))[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?|(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9]))|(?:[0-9a-fA-F]{0,4}:){2}[0-9a-fA-F:.]{0,43})$",
+              "type": "string"
+            },
+            "kind": {
+              "const": "public_ssh",
+              "type": "string"
+            },
+            "port": {
+              "description": "TCP port.",
+              "maximum": 65535,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "host",
+            "port"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "TerminalSize": {
+      "additionalProperties": false,
+      "description": "Initial PTY dimensions or a resize request, measured in character cells.",
+      "properties": {
+        "cols": {
+          "maximum": 1000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "rows": {
+          "maximum": 500,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cols",
+        "rows"
+      ],
+      "type": "object"
+    },
+    "UtcTimestamp": {
+      "description": "Canonical UTC milliseconds. Also check calendar validity.",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$",
+      "type": "string"
+    },
+    "UuidV4": {
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+      "type": "string"
+    },
+    "client": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "payload": {
+              "$ref": "#/$defs/Attach"
+            },
+            "request_id": {
+              "$ref": "#/$defs/UuidV4"
+            },
+            "type": {
+              "const": "session.attach"
+            },
+            "v": {
+              "const": 1
+            }
+          },
+          "required": [
+            "v",
+            "type",
+            "payload",
+            "request_id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "payload": {
+              "$ref": "#/$defs/TerminalSize"
+            },
+            "type": {
+              "const": "terminal.resize"
+            },
+            "v": {
+              "const": 1
+            }
+          },
+          "required": [
+            "v",
+            "type",
+            "payload"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "payload": {
+              "$ref": "#/$defs/Ack"
+            },
+            "type": {
+              "const": "terminal.ack"
+            },
+            "v": {
+              "const": 1
+            }
+          },
+          "required": [
+            "v",
+            "type",
+            "payload"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "payload": {
+              "$ref": "#/$defs/Close"
+            },
+            "type": {
+              "const": "session.close"
+            },
+            "v": {
+              "const": 1
+            }
+          },
+          "required": [
+            "v",
+            "type",
+            "payload"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "downstream": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "payload": {
+              "$ref": "#/$defs/Accepted"
+            },
+            "request_id": {
+              "$ref": "#/$defs/UuidV4"
+            },
+            "type": {
+              "const": "grant.accepted"
+            },
+            "v": {
+              "const": 1
+            }
+          },
+          "required": [
+            "v",
+            "type",
+            "payload",
+            "request_id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "payload": {
+              "$ref": "#/$defs/Progress"
+            },
+            "request_id": {
+              "$ref": "#/$defs/UuidV4"
+            },
+            "type": {
+              "const": "session.progressed"
+            },
+            "v": {
+              "const": 1
+            }
+          },
+          "required": [
+            "v",
+            "type",
+            "payload",
+            "request_id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "payload": {
+              "$ref": "#/$defs/Renewed"
+            },
+            "request_id": {
+              "$ref": "#/$defs/UuidV4"
+            },
+            "type": {
+              "const": "lease.renewed"
+            },
+            "v": {
+              "const": 1
+            }
+          },
+          "required": [
+            "v",
+            "type",
+            "payload",
+            "request_id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "payload": {
+              "$ref": "#/$defs/Revoked"
+            },
+            "type": {
+              "const": "lease.revoked"
+            },
+            "v": {
+              "const": 1
+            }
+          },
+          "required": [
+            "v",
+            "type",
+            "payload"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "payload": {
+              "$ref": "#/$defs/ErrorPayload"
+            },
+            "request_id": {
+              "$ref": "#/$defs/UuidV4"
+            },
+            "type": {
+              "const": "error"
+            },
+            "v": {
+              "const": 1
+            }
+          },
+          "required": [
+            "v",
+            "type",
+            "payload"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "issued": {
+      "$ref": "#/$defs/Issued"
+    },
+    "relay": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "payload": {
+              "$ref": "#/$defs/Ready"
+            },
+            "request_id": {
+              "$ref": "#/$defs/UuidV4"
+            },
+            "type": {
+              "const": "session.ready"
+            },
+            "v": {
+              "const": 1
+            }
+          },
+          "required": [
+            "v",
+            "type",
+            "payload",
+            "request_id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "payload": {
+              "$ref": "#/$defs/Closed"
+            },
+            "type": {
+              "const": "session.closed"
+            },
+            "v": {
+              "const": 1
+            }
+          },
+          "required": [
+            "v",
+            "type",
+            "payload"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "payload": {
+              "$ref": "#/$defs/ErrorPayload"
+            },
+            "request_id": {
+              "$ref": "#/$defs/UuidV4"
+            },
+            "type": {
+              "const": "error"
+            },
+            "v": {
+              "const": 1
+            }
+          },
+          "required": [
+            "v",
+            "type",
+            "payload"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "request": {
+      "$ref": "#/$defs/CreateSession"
+    },
+    "upstream": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "payload": {
+              "$ref": "#/$defs/Redeem"
+            },
+            "request_id": {
+              "$ref": "#/$defs/UuidV4"
+            },
+            "type": {
+              "const": "grant.redeem"
+            },
+            "v": {
+              "const": 1
+            }
+          },
+          "required": [
+            "v",
+            "type",
+            "payload",
+            "request_id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "payload": {
+              "$ref": "#/$defs/Progress"
+            },
+            "request_id": {
+              "$ref": "#/$defs/UuidV4"
+            },
+            "type": {
+              "const": "session.progress"
+            },
+            "v": {
+              "const": 1
+            }
+          },
+          "required": [
+            "v",
+            "type",
+            "payload",
+            "request_id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "payload": {
+              "$ref": "#/$defs/Renew"
+            },
+            "request_id": {
+              "$ref": "#/$defs/UuidV4"
+            },
+            "type": {
+              "const": "lease.renew"
+            },
+            "v": {
+              "const": 1
+            }
+          },
+          "required": [
+            "v",
+            "type",
+            "payload",
+            "request_id"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "urn:dn7:terminal:v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/request"
+    },
+    {
+      "$ref": "#/$defs/issued"
+    },
+    {
+      "$ref": "#/$defs/client"
+    },
+    {
+      "$ref": "#/$defs/relay"
+    },
+    {
+      "$ref": "#/$defs/upstream"
+    },
+    {
+      "$ref": "#/$defs/downstream"
+    }
+  ],
+  "description": "Validate by direction after checking the original UTF-8 JSON tokens. Apply the V1 semantic and session checks separately.",
+  "title": "DN7 terminal protocol V1"
+}

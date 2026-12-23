@@ -9,6 +9,8 @@ pub mod exchange;
 pub mod flow;
 pub mod http;
 pub mod lease;
+#[cfg(feature = "schema")]
+pub mod schema;
 pub mod session;
 pub mod terminal;
 
@@ -27,8 +29,11 @@ pub const OUTPUT_WINDOW_BYTES: u32 = 256 * 1024;
 /// Maximum queued input per connection.
 pub const INPUT_QUEUE_BYTES: usize = 64 * 1024;
 
+/// Protocol discriminator for all terminal and control envelopes.
+pub const VERSION: u32 = 1;
+
 /// A request or its reply, scoped to one exchange on one link.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Correlated<T> {
     /// Echoed by the peer when replying.
     pub request_id: RequestId,
@@ -47,6 +52,7 @@ pub struct Failure {
 
 /// Machine-readable close and revocation reasons.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum Reason {
     /// The user closed the terminal.
@@ -65,8 +71,27 @@ pub enum Reason {
 
 /// The only grant purpose supported by this terminal API.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum Purpose {
     /// An interactive terminal.
     Terminal,
+}
+
+// The same discriminators drive encoders, direction checks and schema export.
+mod kind {
+    pub const SESSION_ATTACH: &str = "session.attach";
+    pub const SESSION_READY: &str = "session.ready";
+    pub const SESSION_CLOSED: &str = "session.closed";
+    pub const SESSION_CLOSE: &str = "session.close";
+    pub const TERMINAL_ACK: &str = "terminal.ack";
+    pub const TERMINAL_RESIZE: &str = "terminal.resize";
+    pub const GRANT_REDEEM: &str = "grant.redeem";
+    pub const GRANT_ACCEPTED: &str = "grant.accepted";
+    pub const LEASE_RENEW: &str = "lease.renew";
+    pub const LEASE_RENEWED: &str = "lease.renewed";
+    pub const LEASE_REVOKED: &str = "lease.revoked";
+    pub const SESSION_PROGRESS: &str = "session.progress";
+    pub const SESSION_PROGRESSED: &str = "session.progressed";
+    pub const ERROR: &str = "error";
 }
