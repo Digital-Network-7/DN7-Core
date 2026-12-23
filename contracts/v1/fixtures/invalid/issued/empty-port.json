@@ -1,0 +1,6 @@
+{
+  "session_id": "14864f18-6003-4325-b558-500202e27a0d",
+  "relay_url": "wss://relay.example.invalid:/ws/v1/terminal",
+  "ticket": "EXAMPLE_ONLY",
+  "expires_at": "2027-01-01T12:00:30.000Z"
+}

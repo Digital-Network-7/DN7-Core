@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "type": "grant.redeem",
+  "request_id": "94bd0ec6-8bde-4bee-b3e6-88298c2c8e94",
+  "payload": {
+    "session_id": "14864f18-6003-4325-b558-500202e27a0d",
+    "ticket": "EXAMPLE_ONLY"
+  }
+}

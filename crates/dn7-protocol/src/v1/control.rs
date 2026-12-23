@@ -1,0 +1,257 @@
+//! Relay ↔ Server messages on the authenticated control connection.
+//!
+//! The transport supplies the Relay instance identity. Never accept a target
+//! or an authorization policy from the terminal connection.
+
+use std::num::{NonZeroU16, NonZeroU32};
+
+use dn7_types::{
+    DeviceId, IdentityId, SequenceNumber, SessionId, SessionLeaseId, SessionTicket, TerminalSize,
+};
+use serde::{Deserialize, Serialize};
+
+use super::{
+    CodecError, Correlated, Failure, Purpose, Reason, codec, http::valid_host,
+    session::SessionState,
+};
+
+/// Redeem once under a fresh control request ID.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Redeem {
+    /// Session presented during attach.
+    pub session_id: SessionId,
+    /// The original opaque ticket.
+    pub ticket: SessionTicket,
+}
+
+/// Only public SSH targets are supported in M1. Check the resolved address
+/// against the deployment's egress policy before connecting.
+#[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Target {
+    /// An SSH endpoint chosen by the Server.
+    PublicSsh {
+        /// DNS name or IP literal, without user information.
+        host: String,
+        /// TCP port.
+        port: NonZeroU16,
+    },
+}
+
+/// An unknown key allows observation only. A pinned key must still be checked
+/// by the SSH implementation before requesting any credentials.
+#[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum HostKeyPolicy {
+    /// Report a fingerprint and end this attempt without authenticating.
+    Unknown {},
+    /// Compare against the key approved for this configuration.
+    Pinned {
+        /// SSH host key algorithm.
+        algorithm: String,
+        /// Expected fingerprint supplied by the Server.
+        fingerprint: String,
+    },
+}
+
+/// Result of one successful exchange. All fields come from the Server.
+#[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Accepted {
+    /// Session to which this authorization is bound.
+    pub session_id: SessionId,
+    /// Saved target.
+    pub device_id: DeviceId,
+    /// Identity reference, never login credentials.
+    pub identity_id: IdentityId,
+    /// Scope of this authorization.
+    #[serde(deserialize_with = "codec::string_enum")]
+    pub purpose: Purpose,
+    /// Authorized endpoint.
+    pub target: Target,
+    /// Version of the saved target.
+    pub config_version: SequenceNumber,
+    /// Required initial dimensions for PTY creation.
+    pub terminal: TerminalSize,
+    /// Server-approved host key check.
+    pub host_key_policy: HostKeyPolicy,
+    /// Session authorization, independent of the shared budget.
+    pub session_lease_id: SessionLeaseId,
+    /// Validity measured conservatively from the redemption request.
+    pub lease_ttl_ms: NonZeroU32,
+    /// Reference to an application-managed account budget.
+    pub budget_ref: String,
+}
+
+impl Accepted {
+    fn check(&self) -> Result<(), CodecError> {
+        let Target::PublicSsh { host, .. } = &self.target;
+        let token = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_graphic());
+        if !valid_host(host) || !token(&self.budget_ref) {
+            return Err(CodecError::InvalidMessage);
+        }
+        if let HostKeyPolicy::Pinned {
+            algorithm,
+            fingerprint,
+        } = &self.host_key_policy
+            && (!token(algorithm) || !token(fingerprint))
+        {
+            return Err(CodecError::InvalidMessage);
+        }
+        Ok(())
+    }
+}
+
+/// Session progress and the Server's corresponding acknowledgment.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Progress {
+    /// Terminal session.
+    pub session_id: SessionId,
+    /// Current authorization.
+    pub session_lease_id: SessionLeaseId,
+    /// State reported after redemption.
+    pub state: SessionState,
+    /// Monotonic report sequence.
+    pub seq: SequenceNumber,
+}
+
+impl Progress {
+    fn check(&self) -> Result<(), CodecError> {
+        if matches!(self.state, SessionState::Issued | SessionState::Attaching) {
+            return Err(CodecError::InvalidMessage);
+        }
+        Ok(())
+    }
+}
+
+/// A request to extend an existing grant.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Renew {
+    /// Terminal session.
+    pub session_id: SessionId,
+    /// Current authorization.
+    pub session_lease_id: SessionLeaseId,
+    /// Monotonic renewal sequence.
+    pub renew_seq: SequenceNumber,
+}
+
+/// One renewal acknowledgment.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Renewed {
+    /// Terminal session.
+    pub session_id: SessionId,
+    /// Current authorization.
+    pub session_lease_id: SessionLeaseId,
+    /// Echo of the renewal sequence.
+    pub renew_seq: SequenceNumber,
+    /// Remaining duration in milliseconds.
+    pub lease_ttl_ms: NonZeroU32,
+}
+
+/// Unsolicited cancellation of an active grant.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Revoked {
+    /// Terminal session.
+    pub session_id: SessionId,
+    /// Authorization to stop.
+    pub session_lease_id: SessionLeaseId,
+    /// Machine-readable reason.
+    #[serde(deserialize_with = "codec::string_enum")]
+    pub reason: Reason,
+}
+
+/// Relay-originated messages for the Server.
+#[derive(Debug)]
+pub enum RelayMessage {
+    /// Exchange an attached ticket.
+    Redeem(Correlated<Redeem>),
+    /// Report state changes.
+    Progress(Correlated<Progress>),
+    /// Request a lease extension.
+    Renew(Correlated<Renew>),
+}
+
+/// Server-originated control messages.
+#[derive(Debug, PartialEq, Eq)]
+pub enum ServerMessage {
+    /// A successful ticket exchange.
+    Accepted(Box<Correlated<Accepted>>),
+    /// An acknowledged progress report.
+    Progressed(Correlated<Progress>),
+    /// An approved renewal.
+    Renewed(Correlated<Renewed>),
+    /// Immediately stop this grant.
+    Revoked(Revoked),
+    /// An error, including denial of a request.
+    Error(Failure),
+}
+
+/// Decode a control message from an authenticated Relay.
+pub fn decode_relay(bytes: &[u8]) -> Result<RelayMessage, CodecError> {
+    let f = codec::Frame::parse(bytes)?;
+    match f.kind.as_str() {
+        "grant.redeem" => Ok(RelayMessage::Redeem(f.correlated()?)),
+        "session.progress" => {
+            let msg = f.correlated::<Progress>()?;
+            msg.payload.check()?;
+            Ok(RelayMessage::Progress(msg))
+        }
+        "lease.renew" => Ok(RelayMessage::Renew(f.correlated()?)),
+        _ => Err(CodecError::UnexpectedType),
+    }
+}
+
+/// Encode an outgoing Relay control message.
+pub fn encode_relay(message: &RelayMessage) -> Result<Vec<u8>, CodecError> {
+    match message {
+        RelayMessage::Redeem(v) => codec::correlated("grant.redeem", v),
+        RelayMessage::Progress(v) => {
+            v.payload.check()?;
+            codec::correlated("session.progress", v)
+        }
+        RelayMessage::Renew(v) => codec::correlated("lease.renew", v),
+    }
+}
+
+/// Decode a control message from the Server.
+pub fn decode_server(bytes: &[u8]) -> Result<ServerMessage, CodecError> {
+    let f = codec::Frame::parse(bytes)?;
+    match f.kind.as_str() {
+        "grant.accepted" => {
+            let msg = f.correlated::<Accepted>()?;
+            msg.payload.check()?;
+            Ok(ServerMessage::Accepted(Box::new(msg)))
+        }
+        "session.progressed" => {
+            let msg = f.correlated::<Progress>()?;
+            msg.payload.check()?;
+            Ok(ServerMessage::Progressed(msg))
+        }
+        "lease.renewed" => Ok(ServerMessage::Renewed(f.correlated()?)),
+        "lease.revoked" => Ok(ServerMessage::Revoked(f.event()?)),
+        "error" => Ok(ServerMessage::Error(f.failure()?)),
+        _ => Err(CodecError::UnexpectedType),
+    }
+}
+
+/// Encode an outgoing Server control message.
+pub fn encode_server(message: &ServerMessage) -> Result<Vec<u8>, CodecError> {
+    match message {
+        ServerMessage::Accepted(v) => {
+            v.payload.check()?;
+            codec::correlated("grant.accepted", v)
+        }
+        ServerMessage::Progressed(v) => {
+            v.payload.check()?;
+            codec::correlated("session.progressed", v)
+        }
+        ServerMessage::Renewed(v) => codec::correlated("lease.renewed", v),
+        ServerMessage::Revoked(v) => codec::event("lease.revoked", v),
+        ServerMessage::Error(v) => codec::failure(v),
+    }
+}

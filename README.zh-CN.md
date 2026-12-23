@@ -8,14 +8,14 @@
 
 DN7 Core 为 DN7 Server、Relay 和 Agent 提供共用的 Rust 类型，统一输入校验和协议错误的表示方式。各应用直接依赖这些库，无需单独部署服务。
 
-**M1.1 和 M1.2** 包括 Cargo 工作区、基础类型和错误载荷。首批版本化消息、编解码器与连接状态机计划在 M1.3 实现。两个 crate 均尚未发布。
+**M1.3** 已加入首版[终端通信协议](contracts/v1/README.zh-CN.md)、分方向编解码、会话和租约状态转换及字节流量控制。两个库尚未发布。测试在内存中运行，真实 SSH 与服务联调安排在后续阶段。
 
 ## 工作区
 
 | 库 | 公共接口 |
 | --- | --- |
 | [dn7-types](crates/dn7-types/src/lib.rs) | 强类型 ID、终端尺寸、计数、时长与速率单位、时间戳、调试输出脱敏的会话票据 |
-| [dn7-protocol](crates/dn7-protocol/src/lib.rs) | `ErrorCode` 和 `ErrorPayload`，也可通过 `dn7_protocol::types` 使用 `dn7-types` |
+| [dn7-protocol](crates/dn7-protocol/src/lib.rs) | V1 会话和控制消息编解码、错误载荷、授权兑换、租约与流量控制，也可通过 `dn7_protocol::types` 使用基础类型。 |
 
 ## 校验设备 ID 和终端尺寸
 
@@ -42,7 +42,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `ByteCount`、`ByteOffset`、`SequenceNumber`、`BitsPerSecond` | 64 位无符号整数，使用无正负号、无多余前导零的十进制字符串 |
 | `Milliseconds`、`BasisPoints` | JSON 整数，取值范围分别为 0–4294967295 和 0–10000 |
 | `UtcTimestamp` | 使用 UTC 和三位毫秒，例如 `2027-01-01T12:00:30.000Z`。暂不支持闰秒。 |
-| `SessionTicket` | 非空、不解析内容的字符串。调试输出会脱敏，序列化和 `expose_secret()` 会返回原文，禁止记录这两种结果。 |
+| `SessionTicket` | 非空、不解析内容的字符串。紧凑 JSON 编码后最多 4 KiB，含引号及转义。调试输出会脱敏，序列化和 `expose_secret()` 会返回原文，禁止记录这两种结果。 |
 | `ErrorPayload` | 只包含 `code`、`fatal` 和 `retryable`。未知码按通用失败处理，保留 `fatal`、禁止重试，仅可接收。 |
 
 设备归属、访问权限和票据有效性由 Server 判断。单凭 ID 或格式正确的票据无法获得访问权限。
@@ -61,6 +61,8 @@ cargo doc --workspace --no-deps --frozen
 ```
 
 工具链和锁定的依赖缓存完成后，检查与测试可离线运行，无需数据库、SSH 主机或 DN7 服务。[CI](.github/workflows/ci.yml) 覆盖 macOS 和 Linux，分别使用固定开发版本与 Rust 1.96.0。若要在本地验证最低版本，可运行 `rustup toolchain install 1.96.0 --profile minimal`，再执行 `cargo +1.96.0 test --workspace --frozen`。
+
+安装 Node 24 后，可运行 `sh contracts/v1/test-interop.sh`，用[共享样例](contracts/v1/fixtures)离线验证 Rust → TypeScript → Rust 的双向转换。
 
 ## 相关项目
 

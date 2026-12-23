@@ -1,0 +1,7 @@
+{
+  "v": 2,
+  "type": "terminal.ack",
+  "payload": {
+    "consumed_bytes": "3"
+  }
+}

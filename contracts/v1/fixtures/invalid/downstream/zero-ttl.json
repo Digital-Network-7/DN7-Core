@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "type": "lease.renewed",
+  "request_id": "078b51f5-76de-4de2-9db9-9e49239e90c0",
+  "payload": {
+    "session_id": "14864f18-6003-4325-b558-500202e27a0d",
+    "session_lease_id": "1ef2f43b-9cc8-40f3-be86-85c8bb6a8cce",
+    "renew_seq": "1",
+    "lease_ttl_ms": 0
+  }
+}

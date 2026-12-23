@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "type": "session.attach",
+  "payload": {
+    "session_id": "14864f18-6003-4325-b558-500202e27a0d",
+    "ticket": "EXAMPLE_ONLY"
+  }
+}

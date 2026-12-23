@@ -1,0 +1,12 @@
+{
+  "v": 1,
+  "type": "session.ready",
+  "request_id": "b44ac0fc-85b9-4c86-ab99-012f2700d6bb",
+  "payload": {
+    "session_id": "14864f18-6003-4325-b558-500202e27a0d",
+    "cols": 137,
+    "rows": 43,
+    "output_window_bytes": 262144,
+    "extra": true
+  }
+}

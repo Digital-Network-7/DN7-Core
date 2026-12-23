@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "type": "terminal.ack",
+  "request_id": "b44ac0fc-85b9-4c86-ab99-012f2700d6bb",
+  "payload": {
+    "consumed_bytes": "3"
+  }
+}

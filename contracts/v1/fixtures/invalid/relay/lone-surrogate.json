@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "type": "error",
+  "request_id": "b44ac0fc-85b9-4c86-ab99-012f2700d6bb",
+  "payload": {
+    "code": "\uDC00",
+    "fatal": true,
+    "retryable": false
+  }
+}

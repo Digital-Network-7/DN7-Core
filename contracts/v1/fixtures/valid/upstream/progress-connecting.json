@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "type": "session.progress",
+  "request_id": "51e63b9c-31a3-49a2-94e0-fc13c5ff86a7",
+  "payload": {
+    "session_id": "14864f18-6003-4325-b558-500202e27a0d",
+    "session_lease_id": "1ef2f43b-9cc8-40f3-be86-85c8bb6a8cce",
+    "state": "connecting",
+    "seq": "1"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "type": "error",
+  "request_id": "94bd0ec6-8bde-4bee-b3e6-88298c2c8e94",
+  "payload": {
+    "code": "auth.invalid_grant",
+    "fatal": true,
+    "retryable": false
+  }
+}

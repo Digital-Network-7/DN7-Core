@@ -1,0 +1,7 @@
+{
+  "v": 1,
+  "type": "terminal.ack",
+  "payload": {
+    "consumed_bytes": "18446744073709551615"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "type": "session.attach",
+  "request_id": "b44ac0fc-85b9-4c86-ab99-012f2700d6bb",
+  "payload": {
+    "session_id": "14864f18-6003-4325-b558-500202e27a0d",
+    "ticket": "\uD83D\uDE80"
+  }
+}

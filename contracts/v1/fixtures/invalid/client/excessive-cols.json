@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "type": "terminal.resize",
+  "payload": {
+    "cols": 1001,
+    "rows": 43
+  }
+}

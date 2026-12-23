@@ -23,3 +23,20 @@ fn malformed_tickets_are_rejected_without_echoing_input() {
         );
     }
 }
+
+#[test]
+fn compact_ticket_budget_matches_the_serializer() -> serde_json::Result<()> {
+    let controls: String = (0..=127u8).map(char::from).collect();
+    for prefix in ["", "🖥中", &controls, &"\0".repeat(682)] {
+        let padding = SessionTicket::MAX_JSON_BYTES - serde_json::to_vec(prefix)?.len();
+        let mut value = format!("{prefix}{}", "a".repeat(padding));
+        let encoded = serde_json::to_vec(&value)?;
+        assert_eq!(encoded.len(), SessionTicket::MAX_JSON_BYTES);
+        assert!(value.parse::<SessionTicket>().is_ok());
+        assert!(serde_json::from_slice::<SessionTicket>(&encoded).is_ok());
+        value.push('b');
+        assert!(value.parse::<SessionTicket>().is_err());
+        assert!(serde_json::from_slice::<SessionTicket>(&serde_json::to_vec(&value)?).is_err());
+    }
+    Ok(())
+}

@@ -41,3 +41,12 @@ jobs:
         run: cargo clippy --workspace --all-targets --frozen -- -D warnings
       - run: cargo test --workspace --frozen
       - run: cargo doc --workspace --no-deps --frozen
+      - name: Set up Node for the independent TypeScript checks
+        if: matrix.os == 'ubuntu-latest' && matrix.toolchain == 'pinned'
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Round-trip the V1 fixtures through Rust and TypeScript
+        if: matrix.os == 'ubuntu-latest' && matrix.toolchain == 'pinned'
+        run: sh contracts/v1/test-interop.sh

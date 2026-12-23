@@ -8,14 +8,14 @@
 
 DN7 Core gives DN7 Server, Relay and Agent a shared set of Rust types for validated input and protocol errors. Applications link these libraries directly. No separate deployment is required.
 
-**M1.1 and M1.2** cover the Cargo workspace, shared values and error payloads. The first versioned messages, codecs and connection state machine are planned for M1.3. Both crates are unpublished.
+**M1.3** adds the first [terminal protocol contract](contracts/v1/README.md), direction-specific codecs, session and lease transitions, and byte flow control. Both crates are unpublished. The tests run in memory. Live SSH and service integration follow in later milestones.
 
 ## Workspace
 
 | Crate | Public API |
 | --- | --- |
 | [dn7-types](crates/dn7-types/src/lib.rs) | Typed IDs, terminal dimensions, counters, duration and rate units, timestamps and redacted session tickets |
-| [dn7-protocol](crates/dn7-protocol/src/lib.rs) | `ErrorCode` and `ErrorPayload`, with `dn7-types` available as `dn7_protocol::types` |
+| [dn7-protocol](crates/dn7-protocol/src/lib.rs) | V1 session and control codecs, error payloads, grant exchange, lease and flow control. Re-exports `dn7_protocol::types`. |
 
 ## Validate a device and terminal size
 
@@ -42,7 +42,7 @@ A `DeviceId` parameter cannot receive an `IdentityId`. A compile-fail test check
 | `ByteCount`, `ByteOffset`, `SequenceNumber`, `BitsPerSecond` | Unsigned 64-bit integers encoded as decimal strings, without signs or leading zeros |
 | `Milliseconds`, `BasisPoints` | JSON integers in 0–4294967295 and 0–10000 respectively |
 | `UtcTimestamp` | UTC with exactly three fractional digits, e.g. `2027-01-01T12:00:30.000Z`. Leap seconds are unsupported. |
-| `SessionTicket` | A nonempty opaque string. Debug formatting hides the value. Serialization and `expose_secret()` reveal it. Never log either result. |
+| `SessionTicket` | A nonempty opaque string, at most 4 KiB in compact JSON including quotes and escapes. Debug formatting hides the value. Serialization and `expose_secret()` reveal it. Never log either result. |
 | `ErrorPayload` | Exactly `code`, `fatal` and `retryable`. An unknown code becomes a receive-only generic failure that preserves `fatal` and disables retries. |
 
 The server decides ownership, permissions and ticket validity. An ID or a well-formed ticket alone grants no access.
@@ -61,6 +61,8 @@ cargo doc --workspace --no-deps --frozen
 ```
 
 Once the toolchain and locked dependencies are cached, checks and tests run offline without a database, SSH host or DN7 service. [CI](.github/workflows/ci.yml) checks the pinned toolchain and Rust 1.96.0 on macOS and Linux. To test the minimum version locally, install it with `rustup toolchain install 1.96.0 --profile minimal` and run `cargo +1.96.0 test --workspace --frozen`.
+
+With Node 24, run `sh contracts/v1/test-interop.sh` for an offline Rust → TypeScript → Rust check using the [shared fixtures](contracts/v1/fixtures).
 
 ## Related projects
 

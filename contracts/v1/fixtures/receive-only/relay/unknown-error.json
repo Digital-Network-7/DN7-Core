@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "type": "error",
+  "payload": {
+    "code": "future.private_text",
+    "fatal": true,
+    "retryable": true
+  }
+}

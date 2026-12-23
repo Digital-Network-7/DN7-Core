@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "type": "error",
+  "payload": {
+    "code": "relay.unavailable",
+    "fatal": false,
+    "retryable": true
+  }
+}
