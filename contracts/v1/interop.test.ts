@@ -1,10 +1,11 @@
-// Independent V1 wire checks. Run with Node 24, without npm.
+// Independent V1 wire checks. Run with Node 24 and the locked test dependencies.
 import assert from "node:assert/strict";
 import { isUtf8 } from "node:buffer";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { isIP, isIPv6 } from "node:net";
 import { join } from "node:path";
 import test from "node:test";
+import tr46 from "tr46";
 
 type Fields = Record<string, unknown>;
 type Check = (value: unknown) => boolean;
@@ -21,23 +22,24 @@ const u64: Check = x => typeof x === "string" && /^(0|[1-9]\d{0,19})$/.test(x) &
 
 const token: Check = x => typeof x === "string" && /^[!-~]+$/.test(x);
 const port = integer(1, 65535);
-const rawHost = (x: unknown): x is string => {
+const host: Check = x => {
   if (typeof x !== "string" || x.length > 253 || x.includes("%")) return false;
   if (isIP(x)) return true;
   const labels = x.split(".");
   // A numeric final label can cause URL parsers to attempt shorthand IPv4.
   if (/^(?:[0-9]+|0x[0-9a-f]*)$/i.test(labels.at(-1)!)) return false;
-  return labels.every(label => /^[a-z0-9-]{1,63}$/i.test(label) && !label.startsWith("-") && !label.endsWith("-"));
+  // URL parsers can accept invalid A-labels. Check the whole DNS name with
+  // UTS #46 after the ASCII syntax check, preserving the original wire case.
+  return labels.every(label => /^[a-z0-9-]{1,63}$/i.test(label) && !label.startsWith("-") && !label.endsWith("-")) &&
+    tr46.toASCII(x, { checkBidi: true, checkJoiners: true }) === x.toLowerCase();
 };
-// Check IDNA only after validating the literal host. SSH uses bare IPs.
-const host: Check = x => rawHost(x) && (isIP(x) !== 0 || URL.canParse("wss://" + x));
 const relayUrl: Check = x => {
   if (typeof x !== "string") return false;
   // Inspect the raw authority before any URL normalization can erase an empty port.
   const parts = /^wss:\/\/(?:\[([0-9a-fA-F:.]+)\]|([a-zA-Z0-9.-]+))(?::([0-9]+))?\/ws\/v1\/terminal$/.exec(x);
   if (!parts) return false;
   const [, ipv6, name, rawPort] = parts;
-  return (ipv6 ? isIPv6(ipv6) : rawHost(name)) &&
+  return (ipv6 ? isIPv6(ipv6) : host(name)) &&
     (rawPort === undefined || port(Number(rawPort))) && URL.canParse(x);
 };
 const timestamp: Check = x => typeof x === "string" && x.length === 24 &&
@@ -184,7 +186,13 @@ test("reject malformed A-labels and raw Unicode before encoding or decoding addr
   const issued = structuredClone(samples.get("issued/issued.json")!);
   const grant = structuredClone(samples.get("downstream/accepted.json")!);
   const target = (grant.payload as Fields).target as Fields;
-  for (const name of ["xn--a.example.invalid", "ssh.XN--A.example.invalid", "bücher.example.invalid"]) {
+  for (const name of [
+    "xn--a.example.invalid",
+    "ssh.XN--A.example.invalid",
+    "xn--ab-m1t.example.invalid", // ZWJ without a valid context
+    "xn--a-0hc.example.invalid", // mixed LTR and RTL within a label
+    "bücher.example.invalid",
+  ]) {
     issued.relay_url = "wss://" + name + "/ws/v1/terminal";
     target.host = name;
     assert.throws(() => encode(issued), /invalid relay URL/);

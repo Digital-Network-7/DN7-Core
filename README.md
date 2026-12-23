@@ -62,7 +62,7 @@ cargo doc --workspace --no-deps --frozen
 
 Once the toolchain and locked dependencies are cached, checks and tests run offline without a database, SSH host or DN7 service. [CI](.github/workflows/ci.yml) checks the pinned toolchain and Rust 1.96.0 on macOS and Linux. To test the minimum version locally, install it with `rustup toolchain install 1.96.0 --profile minimal` and run `cargo +1.96.0 test --workspace --frozen`.
 
-With Node 24, run `sh contracts/v1/test-interop.sh` for an offline Rust → TypeScript → Rust check using the [shared fixtures](contracts/v1/fixtures). The [V1 acceptance checks](contracts/v1/README.md#acceptance-checks) also cover the generated schema and the four P0 scenarios. The Cargo feature `schema` is off by default.
+With Node 24, install the test dependencies once with `npm --prefix contracts/v1 ci --ignore-scripts --no-fund --no-audit`. Run `sh contracts/v1/test-interop.sh` for an offline Rust → TypeScript → Rust check using the [shared fixtures](contracts/v1/fixtures). The [V1 acceptance checks](contracts/v1/README.md#acceptance-checks) also cover the generated schema and the four P0 scenarios. The Cargo feature `schema` is off by default.
 
 ## Related projects
 

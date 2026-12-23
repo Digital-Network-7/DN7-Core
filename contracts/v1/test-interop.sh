@@ -1,5 +1,5 @@
 #!/bin/sh
-# Run from any directory with Node 24 and the locked Rust dependencies cached.
+# Run from any directory after caching Rust dependencies and running npm ci in contracts/v1 with Node 24.
 set -eu
 case "$*" in
   ""|--schema) ;;

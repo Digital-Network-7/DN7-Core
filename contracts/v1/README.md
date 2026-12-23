@@ -44,7 +44,7 @@ If a Relay disappears, the Server can finish locally. Recheck the active deadlin
 
 Call `send_output` before queuing each write and `commit_output` in order after transport success. Stop on write failure. Both pending and unacknowledged writes occupy the window. Only committed bytes may be acknowledged.
 
-Relay URLs use ASCII DNS names or IP literals, with brackets around IPv6. An explicit port must consist of ASCII digits and represent 1–65535. SSH targets carry a separate port and use unbracketed IPv6. Reject shorthand IPv4 and ambiguous numeric DNS suffixes. For both WSS and SSH, validate ASCII DNS names with IDNA after checking the raw spelling. Rust uses `idna` and TypeScript uses the WHATWG URL parser. Invalid `xn--` labels can pass the schema.
+Relay URLs use ASCII DNS names or IP literals, with brackets around IPv6. An explicit port must consist of ASCII digits and represent 1–65535. SSH targets carry a separate port and use unbracketed IPv6. Reject shorthand IPv4 and ambiguous numeric DNS suffixes. For both WSS and SSH, validate ASCII DNS names with IDNA after checking the raw spelling. Rust uses `idna` and TypeScript uses the locked `tr46` package with bidirectional text and joiner checks enabled. The WSS endpoint must also parse as a URL. Invalid `xn--` labels can pass the schema.
 
 The application also owns DNS and egress checks, host key verification, credential delivery, SSH, sockets, the byte queues, durable storage and quota enforcement. `budget_ref` is an opaque reference. The Core codec cannot establish trust in a URL, a key or a caller.
 
@@ -58,7 +58,7 @@ WebApp and MiniApp can consume [schema.json](schema.json) directly. Select the d
 
 ## Acceptance checks
 
-Run from the repository root with Rust and Node 24. After the one-time dependency installs, the checks run offline. The short command `sh contracts/v1/test-interop.sh` still works without npm packages.
+Run from the repository root with Rust and Node 24. After the one-time dependency installs, the checks run offline. Both forms of `test-interop.sh` use the locked IDNA validator. Add `--schema` to run the schema checks as well.
 
 ```sh
 cargo fetch --locked

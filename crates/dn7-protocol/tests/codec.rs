@@ -204,6 +204,8 @@ fn addresses_reject_malformed_a_labels_and_raw_unicode_in_both_directions() -> R
     for name in [
         "xn--a.example.invalid",
         "ssh.XN--A.example.invalid",
+        "xn--ab-m1t.example.invalid", // ZWJ without a valid context
+        "xn--a-0hc.example.invalid",  // mixed LTR and RTL within a label
         "bücher.example.invalid",
     ] {
         issued.relay_url = format!("wss://{name}/ws/v1/terminal");

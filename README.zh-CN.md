@@ -62,7 +62,7 @@ cargo doc --workspace --no-deps --frozen
 
 工具链和锁定的依赖缓存完成后，检查与测试可离线运行，无需数据库、SSH 主机或 DN7 服务。[CI](.github/workflows/ci.yml) 覆盖 macOS 和 Linux，分别使用固定开发版本与 Rust 1.96.0。若要在本地验证最低版本，可运行 `rustup toolchain install 1.96.0 --profile minimal`，再执行 `cargo +1.96.0 test --workspace --frozen`。
 
-安装 Node 24 后，可运行 `sh contracts/v1/test-interop.sh`，用[共享样例](contracts/v1/fixtures)离线验证 Rust → TypeScript → Rust 的双向转换。[V1 验收检查](contracts/v1/README.zh-CN.md#验收检查)还包含生成的 Schema 和四组 P0 场景。Cargo 的 `schema` 功能默认关闭。
+安装 Node 24 后，先执行一次 `npm --prefix contracts/v1 ci --ignore-scripts --no-fund --no-audit` 安装测试依赖。随后可运行 `sh contracts/v1/test-interop.sh`，用[共享样例](contracts/v1/fixtures)离线验证 Rust → TypeScript → Rust 的双向转换。[V1 验收检查](contracts/v1/README.zh-CN.md#验收检查)还包含生成的 Schema 和四组 P0 场景。Cargo 的 `schema` 功能默认关闭。
 
 ## 相关项目
 

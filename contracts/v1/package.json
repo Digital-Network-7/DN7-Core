@@ -6,6 +6,7 @@
     "test": "node --test schema.test.ts"
   },
   "devDependencies": {
-    "ajv": "8.20.0"
+    "ajv": "8.20.0",
+    "tr46": "6.0.0"
   }
 }

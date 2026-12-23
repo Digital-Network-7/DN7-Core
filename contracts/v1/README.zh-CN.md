@@ -44,7 +44,7 @@ Relay 失联时，Server 可以在本地结束会话。在会话锁内复查当�
 
 写入队列前调用 `send_output`，传输成功后按顺序调用 `commit_output`，写入失败就停止会话。待写入和已写入但尚未确认的字节都占用窗口，回执只能确认已成功写入的字节。
 
-Relay 地址使用 ASCII 域名或 IP 地址，IPv6 需加方括号。显式端口只能包含 ASCII 数字，取值 1–65535。SSH 目标单独传递端口，IPv6 不加方括号。拒绝简写 IPv4 和容易混淆的数字域名后缀。WSS 和 SSH 都要先检查 ASCII 域名原文，再校验 IDNA。Rust 使用 `idna`，TypeScript 使用 WHATWG URL 解析器。无效的 `xn--` 标签也可能通过 Schema 校验。
+Relay 地址使用 ASCII 域名或 IP 地址，IPv6 需加方括号。显式端口只能包含 ASCII 数字，取值 1–65535。SSH 目标单独传递端口，IPv6 不加方括号。拒绝简写 IPv4 和容易混淆的数字域名后缀。WSS 和 SSH 都要先检查 ASCII 域名原文，再校验 IDNA。Rust 使用 `idna`，TypeScript 使用锁定版本的 `tr46`，启用双向文字与连接符上下文检查。WSS 地址还须通过 URL 解析。无效的 `xn--` 标签也可能通过 Schema 校验。
 
 应用还负责 DNS 与出站策略、主机公钥验证、凭据交付、SSH、网络连接、字节队列、持久化和配额执行。`budget_ref` 只引用预算记录。Core 校验格式后，应用仍需验证地址、密钥和调用方是否可信。
 
@@ -58,7 +58,7 @@ WebApp 和 MiniApp 可以直接使用 [schema.json](schema.json)。按预期发�
 
 ## 验收检查
 
-使用 Rust 和 Node 24，在仓库根目录执行。首次安装依赖后可离线检查。仅运行 `sh contracts/v1/test-interop.sh` 时仍无需 npm 依赖。
+使用 Rust 和 Node 24，在仓库根目录执行。首次安装依赖后可离线检查。两种运行方式都使用锁定版本的 IDNA 校验库。加上 `--schema` 可同时检查 Schema。
 
 ```sh
 cargo fetch --locked

@@ -29,7 +29,7 @@
 - `config_version`、`seq`、`renew_seq` 和 `consumed_bytes` 是从 `"0"` 到 [u64 上限](fixtures/valid/client/ack-max.json)的十进制字符串，只能包含 ASCII 数字，不允许前导零。按数值精确比较，计数器禁止回绕。
 - JSON 整数字段拒绝小数和指数写法。终端尺寸按字符格计算，`cols` 为 1–1000，`rows` 为 1–500。申请和授权把尺寸放在 `terminal` 对象里，就绪和调整尺寸消息直接放在 `payload` 中。
 - 地址格式为 `wss://<host>[:port]/ws/v1/terminal`，主机名可用 ASCII 域名、点分十进制 IPv4 或[带方括号的 IPv6](fixtures/valid/issued/ipv6.json)。显式端口只接受 ASCII 数字，范围 1–65535。SSH 端口单独用整数表示，[IPv6 不加方括号](fixtures/valid/downstream/ipv6.json)。拒绝简写 IPv4、容易混淆的数字域名后缀、用户信息和区域 ID。
-- [WSS](fixtures/valid/issued/idna.json) 和 [SSH](fixtures/valid/downstream/idna.json) 域名都先检查 ASCII 原文，再校验 IDNA。[Rust](../../crates/dn7-protocol/src/v1/http.rs) 使用 `idna`，[TypeScript](interop.test.ts) 使用 WHATWG URL 解析器。报文保留原始大小写。Schema 只检查标签语法，语义校验须拒绝 [`xn--a`](fixtures/invalid/issued/idna.json) 和 [`XN--A`](fixtures/invalid/downstream/idna.json) 等无效的 A-label。
+- [WSS](fixtures/valid/issued/idna.json) 和 [SSH](fixtures/valid/downstream/idna.json) 域名都先检查 ASCII 原文，再校验 IDNA。[Rust](../../crates/dn7-protocol/src/v1/http.rs) 使用 `idna`，[TypeScript](interop.test.ts) 使用锁定版本的 `tr46`，启用双向文字与连接符上下文检查。WSS 地址还须通过 URL 解析。报文保留原始大小写。Schema 只检查标签语法，语义校验须拒绝 [`xn--a`](fixtures/invalid/issued/idna.json) 和 [`XN--A`](fixtures/invalid/downstream/idna.json) 等无效的 A-label。
 
 ## Server 授权与故障恢复
 
