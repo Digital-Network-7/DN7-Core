@@ -1,0 +1,15 @@
+{
+  "v": 1,
+  "type": "pairing.previewed",
+  "request_id": "7bb9f7c1-6032-4947-9ed7-000000000023",
+  "payload": {
+    "pairing_id": "7bb9f7c1-6032-4947-9ed7-000000000015",
+    "preview_id": "7bb9f7c1-6032-4947-9ed7-000000000017",
+    "device_name": "书房 NAS 2",
+    "expires_at": "2027-04-12T12:22:00.000Z",
+    "replace": {
+      "device_id": "7bb9f7c1-6032-4947-9ed7-000000000010",
+      "agent_id": "7bb9f7c1-6032-4947-9ed7-000000000012"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "type": "agent.revoke",
+  "request_id": "7bb9f7c1-6032-4947-9ed7-000000000025",
+  "payload": {
+    "device_id": "7bb9f7c1-6032-4947-9ed7-000000000010",
+    "agent_id": "7bb9f7c1-6032-4947-9ed7-000000000011"
+  }
+}

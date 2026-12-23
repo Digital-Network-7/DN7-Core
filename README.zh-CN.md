@@ -10,6 +10,8 @@ DN7 Core 为 DN7 Server、Relay 和 Agent 提供共用的 Rust 类型，统一�
 
 **M1.4** 新增 [V1 实现参考](contracts/v1/protocol.zh-CN.md)、[自动生成的 JSON Schema](contracts/v1/schema.json) 以及终端和控制链路的兼容性测试。两个库尚未发布。测试在内存中模拟 Server 和 Relay，真实 SSH 与服务联调安排在后续阶段。
 
+[Agent 控制协议 V1](contracts/agent/v1/README.zh-CN.md) 独立定义设备配对、认证后注册、状态上报与撤销。
+
 ## 工作区
 
 | 库 | 公共接口 |

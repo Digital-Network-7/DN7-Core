@@ -54,3 +54,6 @@ jobs:
         run: |
           npm --prefix contracts/v1 ci --ignore-scripts --no-fund --no-audit
           sh contracts/v1/test-interop.sh --schema
+      - name: Check Agent enrollment and control messages with Rust and TypeScript
+        if: matrix.os == 'ubuntu-latest' && matrix.toolchain == 'pinned'
+        run: sh contracts/agent/v1/test-interop.sh

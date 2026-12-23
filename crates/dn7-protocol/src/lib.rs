@@ -3,6 +3,7 @@
 //! The error payload is independent of the versioned message envelope.
 //! Use the same validated [types] when constructing or decoding fields.
 
+pub mod agent;
 mod error;
 pub mod v1;
 
