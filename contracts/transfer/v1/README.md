@@ -30,6 +30,15 @@ The Relay origin must already be canonical. Use lower-case ASCII DNS labels that
 - The [grant](fixtures/valid/down.granted.json) references a pre-approved root, device and identity versions and an account budget. The deployment must bind those references to a verified destination, SSH fingerprint and credential before allowing access. The maximum is the exact upload size, including zero, a download ceiling, or zero for listing.
 - Redact filenames, Authorization fields, bodies and raw transport errors from logs. Never send the browser session or an interactive ticket to the file endpoint.
 
+## Static file enrollment
+
+For a provisioned local role, use [Binding](../../../crates/dn7-protocol/src/transfer/enrollment.rs) to derive a configuration reference. This profile uses the existing opaque `root_ref` field. Other Transfer V1 issuers must enforce their own enrollment policies. The [cross-language reference vector](../../../crates/dn7-protocol/tests/transfer_enrollment.rs) includes a Unicode root and verifies drift in each approved field.
+
+1. The trusted provisioner uses `reference(root, public_key)`. It delivers the same value to Server and Relay. The key input is the exact SSH public key line without a trailing newline. Preserve all UTF-8 bytes.
+2. Server calls `verify_authority` using its independently loaded endpoint, device and identity versions, SSH target and fingerprint, budget, allowed operations and maximum bytes. Relay independently derives the full reference from its own settings, absolute directory and public key. Both roles reject any mismatch on startup. Relay checks each live grant against its own enrollment as well.
+3. Both digests are SHA-256 over compact JSON arrays serialized to UTF-8 without ASCII escaping or normalization, encoded using unpadded base64url. The fixed field order is defined in [the implementation](../../../crates/dn7-protocol/src/transfer/enrollment.rs). Lists of operations are sets, encoded as a mask with list 1, download 2 and upload 4. Reject duplicates. The token is `f1.<local digest>.<combined digest>`.
+4. This checksum detects configuration drift. It is public, may reveal guesses about local values, and provides no defense against a party able to replace both approvals. Keep enrollment files private. Require trusted provisioning, transport authentication, owner and lease checks, target confinement and fresh approval after a change.
+
 ## Recovery and evidence
 
 A [redemption](fixtures/valid/up.redeem.json) produces a grant or a denial. The Relay sends a zero-byte streaming report and awaits its exact acknowledgment before opening a file. Match the correlation, transfer, lease, generation and deadline. Each subsequent report advances by one sequence number, with cumulative bytes that never decrease. Only an identical last report may repeat. Persist the transition before acknowledging. [Machine](../../../crates/dn7-protocol/src/transfer/v1/state.rs) applies the following publication rules.

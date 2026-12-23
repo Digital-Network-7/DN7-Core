@@ -10,6 +10,8 @@ publish = false
 repository = "https://github.com/Digital-Network-7/DN7-Core"
 
 [workspace.dependencies]
+base64 = "0.22"
+sha2 = "0.11"
 dn7-types = { path = "crates/dn7-types" }
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 http = "1"

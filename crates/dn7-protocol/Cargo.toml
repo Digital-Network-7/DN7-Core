@@ -14,6 +14,8 @@ workspace = true
 schema = ["dep:schemars", "dn7-types/schema"]
 
 [dependencies]
+base64.workspace = true
+sha2.workspace = true
 schemars = { workspace = true, optional = true }
 dn7-types.workspace = true
 serde.workspace = true
