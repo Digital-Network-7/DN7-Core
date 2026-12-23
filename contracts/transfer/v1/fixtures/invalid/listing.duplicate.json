@@ -1,0 +1,22 @@
+{
+  "transfer_id": "3b2c96cd-5d27-41bb-b47e-f91c146a0d09",
+  "entries": [
+    {
+      "name": "目录",
+      "kind": "directory"
+    },
+    {
+      "name": "ab.txt",
+      "kind": "file",
+      "bytes": "0"
+    },
+    {
+      "name": "link",
+      "kind": "link"
+    },
+    {
+      "name": "目录",
+      "kind": "directory"
+    }
+  ]
+}

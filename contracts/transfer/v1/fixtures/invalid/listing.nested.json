@@ -1,0 +1,10 @@
+{
+  "transfer_id": "3b2c96cd-5d27-41bb-b47e-f91c146a0d09",
+  "entries": [
+    {
+      "kind": "file",
+      "name": "a/b",
+      "bytes": "1"
+    }
+  ]
+}

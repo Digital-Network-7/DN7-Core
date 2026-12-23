@@ -57,3 +57,6 @@ jobs:
       - name: Check Agent enrollment and control messages with Rust and TypeScript
         if: matrix.os == 'ubuntu-latest' && matrix.toolchain == 'pinned'
         run: sh contracts/agent/v1/test-interop.sh
+      - name: Verify transfer authorization, lifecycle and cross-language HTTP bodies
+        if: matrix.os == 'ubuntu-latest' && matrix.toolchain == 'pinned'
+        run: sh contracts/transfer/v1/test-interop.sh

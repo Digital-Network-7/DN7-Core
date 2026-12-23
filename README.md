@@ -8,9 +8,11 @@
 
 DN7 Core gives DN7 Server, Relay and Agent a shared set of Rust types for validated input and protocol errors. Applications link these libraries directly. No separate deployment is required.
 
-**M1.4** adds a [V1 implementation reference](contracts/v1/protocol.md), a [generated JSON Schema](contracts/v1/schema.json) and compatibility tests for the terminal and control links. Both crates are unpublished. Tests simulate the Server and Relay in memory. Live SSH and service integration follow in later milestones.
+**M1.4** adds a [V1 implementation reference](contracts/v1/protocol.md), a [generated JSON Schema](contracts/v1/schema.json) and compatibility tests for the terminal and control links. Both crates are unpublished. Tests simulate the Server and Relay in memory. The Relay and Server repositories own live transport integration.
 
 [Agent control V1](contracts/agent/v1/README.md) defines pairing, authenticated registration, device observations and revocation independently of terminal V1.
+
+[File transfers V1](contracts/transfer/v1/README.md) defines independent upload, download and directory operations, dedicated tickets and the commit recovery state machine. Run `sh contracts/transfer/v1/test-interop.sh` to verify original Rust and TypeScript wire bytes.
 
 ## Workspace
 

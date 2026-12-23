@@ -1,0 +1,13 @@
+{
+  "v": 1,
+  "type": "transfer.recorded",
+  "request_id": "94bd0ec6-8bde-4bee-b3e6-88298c2c8e94",
+  "payload": {
+    "transfer_id": "3b2c96cd-5d27-41bb-b47e-f91c146a0d09",
+    "lease_id": "1ef2f43b-9cc8-40f3-be86-85c8bb6a8cce",
+    "sequence": "2",
+    "phase": "committing",
+    "confirmed_bytes": "65537",
+    "cleanup_pending": true
+  }
+}

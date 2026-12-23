@@ -1,0 +1,19 @@
+{
+  "v": 1,
+  "type": "transfer.granted",
+  "request_id": "94bd0ec6-8bde-4bee-b3e6-88298c2c8e94",
+  "payload": {
+    "transfer_id": "3b2c96cd-5d27-41bb-b47e-f91c146a0d09",
+    "lease_id": "1ef2f43b-9cc8-40f3-be86-85c8bb6a8cce",
+    "lease_ttl_ms": 60000,
+    "device_id": "9a3203a7-8420-4a98-a97b-812b41bd5d19",
+    "device_version": "0",
+    "identity_id": "67be28c3-54e3-4967-b913-5a9741ff43a5",
+    "identity_version": "7",
+    "root_ref": "home",
+    "operation": "upload",
+    "path": "项目/日报.txt",
+    "max_bytes": "65537",
+    "budget_ref": "example-budget"
+  }
+}

@@ -8,9 +8,11 @@
 
 DN7 Core 为 DN7 Server、Relay 和 Agent 提供共用的 Rust 类型，统一输入校验和协议错误的表示方式。各应用直接依赖这些库，无需单独部署服务。
 
-**M1.4** 新增 [V1 实现参考](contracts/v1/protocol.zh-CN.md)、[自动生成的 JSON Schema](contracts/v1/schema.json) 以及终端和控制链路的兼容性测试。两个库尚未发布。测试在内存中模拟 Server 和 Relay，真实 SSH 与服务联调安排在后续阶段。
+**M1.4** 新增 [V1 实现参考](contracts/v1/protocol.zh-CN.md)、[自动生成的 JSON Schema](contracts/v1/schema.json) 以及终端和控制链路的兼容性测试。两个库尚未发布。测试在内存中模拟 Server 和 Relay，真实传输联调由 Relay 和 Server 仓库负责。
 
 [Agent 控制协议 V1](contracts/agent/v1/README.zh-CN.md) 独立定义设备配对、认证后注册、状态上报与撤销。
+
+[文件任务协议 V1](contracts/transfer/v1/README.zh-CN.md) 定义独立的上传、下载、目录操作、专用票据和提交恢复状态机。运行 `sh contracts/transfer/v1/test-interop.sh` 验证 Rust 与 TypeScript 的原始报文字节。
 
 ## 工作区
 
