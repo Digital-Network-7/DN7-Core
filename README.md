@@ -12,6 +12,8 @@ DN7 Core gives DN7 Server, Relay and Agent a shared set of Rust types for valida
 
 [Agent control V1](contracts/agent/v1/README.md) defines pairing, authenticated registration, device observations and revocation independently of terminal V1.
 
+[Agent standby routes V1](contracts/route/v1/README.md) defines opt-in Server allocation and two independently renewed control links. A ready standby carries no application data. Run `sh contracts/route/v1/test-interop.sh` for the shared wire and lease tests.
+
 [File transfers V1](contracts/transfer/v1/README.md) defines independent upload, download and directory operations, dedicated tickets and the commit recovery state machine. Run `sh contracts/transfer/v1/test-interop.sh` to verify original Rust and TypeScript wire bytes.
 
 ## Workspace

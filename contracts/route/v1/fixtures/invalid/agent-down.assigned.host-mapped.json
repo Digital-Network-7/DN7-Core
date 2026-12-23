@@ -1,0 +1,29 @@
+{
+  "v": 1,
+  "type": "route.assigned",
+  "request_id": "7bb9f7c1-6032-4947-9ed7-000000000110",
+  "payload": {
+    "route": {
+      "control": {
+        "binding": {
+          "device_id": "7bb9f7c1-6032-4947-9ed7-000000000010",
+          "agent_id": "7bb9f7c1-6032-4947-9ed7-000000000011"
+        },
+        "boot_id": "7bb9f7c1-6032-4947-9ed7-000000000013",
+        "control_id": "7bb9f7c1-6032-4947-9ed7-000000000014"
+      },
+      "route_id": "7bb9f7c1-6032-4947-9ed7-000000000100",
+      "route_epoch": "17",
+      "relay_id": "7bb9f7c1-6032-4947-9ed7-000000000101",
+      "instance_id": "7bb9f7c1-6032-4947-9ed7-000000000102",
+      "relay_control_id": "7bb9f7c1-6032-4947-9ed7-000000000103",
+      "peer_id": "7bb9f7c1-6032-4947-9ed7-000000000104"
+    },
+    "relay_url": "wss://[::ffff:127.0.0.1]:17446/agent/v1/standby",
+    "ttl_ms": 60000,
+    "expires_at": "2027-01-01T12:01:00.000Z",
+    "ticket": "dn7r1_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "ticket_ttl_ms": 10000,
+    "ticket_expires_at": "2027-01-01T12:00:10.000Z"
+  }
+}

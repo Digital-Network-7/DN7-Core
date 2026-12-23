@@ -12,6 +12,8 @@ DN7 Core 为 DN7 Server、Relay 和 Agent 提供共用的 Rust 类型，统一�
 
 [Agent 控制协议 V1](contracts/agent/v1/README.zh-CN.md) 独立定义设备配对、认证后注册、状态上报与撤销。
 
+[Agent 待命路由协议 V1](contracts/route/v1/README.zh-CN.md) 定义显式启用后的 Server 分配与双端独立续期。待命连接不承载业务数据。执行 `sh contracts/route/v1/test-interop.sh` 验证跨语言报文与租约行为。
+
 [文件任务协议 V1](contracts/transfer/v1/README.zh-CN.md) 定义独立的上传、下载、目录操作、专用票据和提交恢复状态机。运行 `sh contracts/transfer/v1/test-interop.sh` 验证 Rust 与 TypeScript 的原始报文字节。
 
 ## 工作区
