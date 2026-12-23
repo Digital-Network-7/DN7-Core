@@ -1,0 +1,9 @@
+//! Shared protocol values used by DN7 applications.
+//!
+//! The error payload is independent of the versioned message envelope.
+//! Use the same validated [types] when constructing or decoding fields.
+
+mod error;
+
+pub use dn7_types as types;
+pub use error::{ErrorCode, ErrorPayload};

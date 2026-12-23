@@ -6,19 +6,61 @@
   <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>
 </p>
 
-DN7 Core is a collection of shared Rust libraries for DN7 Server, DN7 Relay, and DN7 Agent. The three programs will use these libraries to exchange messages and interpret them consistently.
+DN7 Core gives DN7 Server, Relay and Agent a shared set of Rust types for validated input and protocol errors. Applications link these libraries directly. No separate deployment is required.
 
-> We are planning the first release. No crates have been published yet.
+**M1.1 and M1.2** cover the Cargo workspace, shared values and error payloads. The first versioned messages, codecs and connection state machine are planned for M1.3. Both crates are unpublished.
 
-## Planned features
+## Workspace
 
-- Define versioned messages for device pairing, heartbeats, session grants, and usage reports.
-- Share Rust types for device identifiers, relay status, and protocol errors.
-- Provide common code for framing, encoding, and decoding messages.
+| Crate | Public API |
+| --- | --- |
+| [dn7-types](crates/dn7-types/src/lib.rs) | Typed IDs, terminal dimensions, counters, duration and rate units, timestamps and redacted session tickets |
+| [dn7-protocol](crates/dn7-protocol/src/lib.rs) | `ErrorCode` and `ErrorPayload`, with `dn7-types` available as `dn7_protocol::types` |
 
-## How the libraries fit together
+## Validate a device and terminal size
 
-DN7 Agent will encode a heartbeat using the same message definition that DN7 Server uses to decode it. Each program will depend on a version of the libraries in this Cargo workspace. DN7 Core requires no separate deployment.
+```rust
+use dn7_types::{DeviceId, TerminalSize};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let device: DeviceId = "9a3203a7-8420-4a98-a97b-812b41bd5d19".parse()?;
+    let terminal = TerminalSize::try_new(137, 43)?;
+    assert_eq!((terminal.cols(), terminal.rows()), (137, 43));
+    println!("{device}");
+    Ok(())
+}
+```
+
+A `DeviceId` parameter cannot receive an `IdentityId`. A compile-fail test checks this distinction. Parse incoming JSON directly into the target type so the decoder can reject duplicate fields and distinguish integer tokens from values such as `1.0`.
+
+## Wire values
+
+| Type | Representation |
+| --- | --- |
+| `AccountId`, `DeviceId`, `IdentityId`, `RelayId`, `SessionId`, `RequestId`, `SessionLeaseId` | Lowercase, hyphenated UUIDv4 with the RFC variant |
+| `TerminalSize` | An object containing only `cols` (1–1000) and `rows` (1–500), both integer tokens |
+| `ByteCount`, `ByteOffset`, `SequenceNumber`, `BitsPerSecond` | Unsigned 64-bit integers encoded as decimal strings, without signs or leading zeros |
+| `Milliseconds`, `BasisPoints` | JSON integers in 0–4294967295 and 0–10000 respectively |
+| `UtcTimestamp` | UTC with exactly three fractional digits, e.g. `2027-01-01T12:00:30.000Z`. Leap seconds are unsupported. |
+| `SessionTicket` | A nonempty opaque string. Debug formatting hides the value. Serialization and `expose_secret()` reveal it. Never log either result. |
+| `ErrorPayload` | Exactly `code`, `fatal` and `retryable`. An unknown code becomes a receive-only generic failure that preserves `fatal` and disables retries. |
+
+The server decides ownership, permissions and ticket validity. An ID or a well-formed ticket alone grants no access.
+
+## Build and test
+
+Use [rustup](https://rustup.rs/) from the workspace root. [rust-toolchain.toml](rust-toolchain.toml) pins the development toolchain and components. The minimum supported Rust version is 1.96.0.
+
+```sh
+cargo fetch --locked
+cargo fmt --all -- --check
+cargo check --workspace --all-targets --frozen
+cargo clippy --workspace --all-targets --frozen -- -D warnings
+cargo test --workspace --frozen
+cargo doc --workspace --no-deps --frozen
+```
+
+Once the toolchain and locked dependencies are cached, checks and tests run offline without a database, SSH host or DN7 service. [CI](.github/workflows/ci.yml) checks the pinned toolchain and Rust 1.96.0 on macOS and Linux. To test the minimum version locally, install it with `rustup toolchain install 1.96.0 --profile minimal` and run `cargo +1.96.0 test --workspace --frozen`.
 
 ## Related projects
 

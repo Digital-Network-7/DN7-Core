@@ -6,19 +6,61 @@
   <a href="README.md">English</a> · <strong>简体中文</strong>
 </p>
 
-DN7 Core 是供 DN7 Server、DN7 Relay 和 DN7 Agent 共用的 Rust 库集合。三个程序将使用同一套协议定义和数据类型来收发消息。
+DN7 Core 为 DN7 Server、Relay 和 Agent 提供共用的 Rust 类型，统一输入校验和协议错误的表示方式。各应用直接依赖这些库，无需单独部署服务。
 
-> 当前处于规划阶段。下列功能是首阶段的设计目标，尚未发布 Rust 库。
+**M1.1 和 M1.2** 包括 Cargo 工作区、基础类型和错误载荷。首批版本化消息、编解码器与连接状态机计划在 M1.3 实现。两个 crate 均尚未发布。
 
-## 首阶段计划
+## 工作区
 
-- 为设备配对、心跳、会话授权和用量上报定义带版本号的消息格式。
-- 统一设备标识、中继节点状态和协议错误等 Rust 数据类型。
-- 提供消息分帧、编码和解码的公共实现。
+| 库 | 公共接口 |
+| --- | --- |
+| [dn7-types](crates/dn7-types/src/lib.rs) | 强类型 ID、终端尺寸、计数、时长与速率单位、时间戳、调试输出脱敏的会话票据 |
+| [dn7-protocol](crates/dn7-protocol/src/lib.rs) | `ErrorCode` 和 `ErrorPayload`，也可通过 `dn7_protocol::types` 使用 `dn7-types` |
 
-## 如何使用这些库
+## 校验设备 ID 和终端尺寸
 
-以设备心跳为例，DN7 Agent 和 DN7 Server 将依据同一份消息定义发送和解析心跳。各程序按版本引用这个 Cargo 工作区中的库，DN7 Core 无需单独部署。
+```rust
+use dn7_types::{DeviceId, TerminalSize};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let device: DeviceId = "9a3203a7-8420-4a98-a97b-812b41bd5d19".parse()?;
+    let terminal = TerminalSize::try_new(137, 43)?;
+    assert_eq!((terminal.cols(), terminal.rows()), (137, 43));
+    println!("{device}");
+    Ok(())
+}
+```
+
+接收 `DeviceId` 的函数无法传入 `IdentityId`，编译失败测试会验证这一点。处理外部 JSON 时请将原始输入直接解析为目标类型，以便检查重复字段，并区分整数和 `1.0` 等其他数字写法。
+
+## 传输格式
+
+| 类型 | 表示方式 |
+| --- | --- |
+| `AccountId`、`DeviceId`、`IdentityId`、`RelayId`、`SessionId`、`RequestId`、`SessionLeaseId` | 小写、带连字符的标准 UUIDv4，校验版本及 RFC 变体 |
+| `TerminalSize` | 只包含 `cols`（1–1000）和 `rows`（1–500）的对象，两项均为整数字面量 |
+| `ByteCount`、`ByteOffset`、`SequenceNumber`、`BitsPerSecond` | 64 位无符号整数，使用无正负号、无多余前导零的十进制字符串 |
+| `Milliseconds`、`BasisPoints` | JSON 整数，取值范围分别为 0–4294967295 和 0–10000 |
+| `UtcTimestamp` | 使用 UTC 和三位毫秒，例如 `2027-01-01T12:00:30.000Z`。暂不支持闰秒。 |
+| `SessionTicket` | 非空、不解析内容的字符串。调试输出会脱敏，序列化和 `expose_secret()` 会返回原文，禁止记录这两种结果。 |
+| `ErrorPayload` | 只包含 `code`、`fatal` 和 `retryable`。未知码按通用失败处理，保留 `fatal`、禁止重试，仅可接收。 |
+
+设备归属、访问权限和票据有效性由 Server 判断。单凭 ID 或格式正确的票据无法获得访问权限。
+
+## 构建与测试
+
+安装 [rustup](https://rustup.rs/) 后，在仓库根目录运行以下命令。[rust-toolchain.toml](rust-toolchain.toml) 固定开发工具链和组件，最低支持 Rust 1.96.0。
+
+```sh
+cargo fetch --locked
+cargo fmt --all -- --check
+cargo check --workspace --all-targets --frozen
+cargo clippy --workspace --all-targets --frozen -- -D warnings
+cargo test --workspace --frozen
+cargo doc --workspace --no-deps --frozen
+```
+
+工具链和锁定的依赖缓存完成后，检查与测试可离线运行，无需数据库、SSH 主机或 DN7 服务。[CI](.github/workflows/ci.yml) 覆盖 macOS 和 Linux，分别使用固定开发版本与 Rust 1.96.0。若要在本地验证最低版本，可运行 `rustup toolchain install 1.96.0 --profile minimal`，再执行 `cargo +1.96.0 test --workspace --frozen`。
 
 ## 相关项目
 
