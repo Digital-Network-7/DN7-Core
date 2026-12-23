@@ -1,5 +1,6 @@
 #!/bin/sh
-# No network calls. Node 24 reads the TypeScript checks directly.
+# Offline after caching the Rust dependencies and installing contracts/v1
+# test dependencies. Node 24 reads the TypeScript checks directly.
 set -eu
 cd "$(dirname "$0")/../../.."
 work=$(mktemp -d)

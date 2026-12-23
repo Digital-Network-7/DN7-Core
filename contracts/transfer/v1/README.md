@@ -19,6 +19,8 @@ A file operation has one ID, one short-lived ticket, one independently authorize
 
 Server and Relay endpoints have distinct authorities. Use HTTPS, exact Origins, no redirects, no credentials in URLs, no cookies at Relay, no body caching and no automatic replay. Call `Issued::check_destination` against the independently configured HTTPS origin, requested operation and current time **before** dialing. Use a single Authorization header with a bearer value prefixed by `dn7f1_` followed by 32 random bytes encoded as unpadded base64url. Consume it atomically, only for this operation on the authorized instance. The endpoint, header and expiry each need validation. A syntactically valid token grants no permission by itself.
 
+The Relay origin must already be canonical. Use lower-case ASCII DNS labels that pass strict IDNA checks, a full dotted IPv4 address or a bracketed IPv6 address in compressed lower-case form. An explicit port must be 1–65535 with no leading zeros. Omit the default HTTPS port 443. A trailing DNS dot, empty label, user info, alternate numeric spelling or IPv4-mapped IPv6 address is invalid. Only the mapped range `::ffff:0:0/96` is excluded by the mapping rule. The [longer IPv6 example](fixtures/valid/issued.origin-ipv6-long.json) is valid.
+
 ## Transport rules
 
 - Decode the original UTF-8 bytes. Bound JSON during reassembly to 16 KiB for control and HTTP messages, or 256 KiB and 1,024 entries for a listing. File chunks are at most 64 KiB each. Use smaller writes when SSH or rate limits require them. Exclude listing metadata and transport headers from file content counters.
@@ -39,4 +41,11 @@ A [redemption](fixtures/valid/up.redeem.json) produces a grant or a denial. The 
 
 ## Verification
 
-Run `sh contracts/transfer/v1/test-interop.sh` from the repository root with Node 24 and cached Rust dependencies. Both readers validate [accepted](fixtures/valid) and [rejected](fixtures/invalid) bytes. They also consume each other's encodings, including reversed property order, exact integer strings and non-ASCII names. [State regressions](../../../crates/dn7-protocol/tests/transfer_state.rs) cover cancellation, conflicting updates, lost acknowledgments, restart and task isolation.
+Use Node 24 and cache the locked Rust dependencies. Install the [existing test dependencies](../../v1/package.json) once from the repository root. The transfer reader shares the pinned `tr46` package for strict IDNA validation. The second command runs offline.
+
+```sh
+npm --prefix contracts/v1 ci --ignore-scripts --no-fund --no-audit
+sh contracts/transfer/v1/test-interop.sh
+```
+
+Both readers validate [accepted](fixtures/valid) and [rejected](fixtures/invalid) bytes. They also consume each other's encodings, including reversed property order, exact integer strings and non-ASCII names. [State regressions](../../../crates/dn7-protocol/tests/transfer_state.rs) cover cancellation, conflicting updates, lost acknowledgments, restart and task isolation.

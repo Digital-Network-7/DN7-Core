@@ -19,6 +19,8 @@
 
 Server 和 Relay 使用不同的服务地址。严格核对 HTTPS 地址与 Origin，禁用跳转、缓存和自动重放。禁止在链接中放入凭据或向 Relay 携带账户 Cookie。拨号前使用独立配置的来源、操作类型和当前时间调用 `Issued::check_destination`。只接受一个 Authorization 头，Bearer 值由 `dn7f1_` 和 32 个随机字节的无填充 base64url 编码组成。限指定实例和操作原子兑换一次。路径、请求头、有效期和实际授权分别核验。
 
+Relay 地址必须采用规范写法。主机可使用通过严格 IDNA 校验的小写 ASCII 域名、完整点分十进制 IPv4 地址，或方括号内的规范小写压缩 IPv6 地址。显式端口限 1–65535，不得有前导零，默认 HTTPS 端口 443 必须省略。拒绝结尾的点、空标签、用户信息、非规范数字地址和 IPv4 映射的 IPv6 地址。映射规则只排除 `::ffff:0:0/96`，[这个较长的 IPv6 示例](fixtures/valid/issued.origin-ipv6-long.json)符合要求。
+
 ## 传输规则
 
 - 解析原始 UTF-8 字节。重组过程中限制普通消息和控制帧在 16 KiB 以内。目录最多 256 KiB、1,024 项。文件块最多 64 KiB，按 SSH 和速率预算继续拆分。目录元数据及传输头不计入文件字节。
@@ -39,4 +41,11 @@ Server 和 Relay 使用不同的服务地址。严格核对 HTTPS 地址与 Orig
 
 ## 验证
 
-在仓库根目录用 Node 24 和缓存的 Rust 依赖运行 `sh contracts/transfer/v1/test-interop.sh`。双方验证[有效](fixtures/valid)和[无效](fixtures/invalid)原始字节，并互相读取序列化结果，覆盖字段逆序、精确数字和中文名。[状态回归](../../../crates/dn7-protocol/tests/transfer_state.rs)覆盖取消、冲突更新、丢失确认、进程重启和任务隔离。
+使用 Node 24 并预先缓存锁定的 Rust 依赖。从仓库根目录安装一次[已有的测试依赖](../../v1/package.json)，文件任务读取器复用其中固定版本的 `tr46` 进行严格 IDNA 校验。第二条命令离线运行。
+
+```sh
+npm --prefix contracts/v1 ci --ignore-scripts --no-fund --no-audit
+sh contracts/transfer/v1/test-interop.sh
+```
+
+双方验证[有效](fixtures/valid)和[无效](fixtures/invalid)原始字节，并互相读取序列化结果，覆盖字段逆序、精确数字和中文名。[状态回归](../../../crates/dn7-protocol/tests/transfer_state.rs)覆盖取消、冲突更新、丢失确认、进程重启和任务隔离。

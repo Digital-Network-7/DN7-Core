@@ -1,0 +1,7 @@
+{
+  "transfer_id": "3b2c96cd-5d27-41bb-b47e-f91c146a0d09",
+  "operation": "upload",
+  "relay_url": "https://[2001:db8::1]:65535/transfer/v1/upload/3b2c96cd-5d27-41bb-b47e-f91c146a0d09",
+  "ticket": "dn7f1_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+  "expires_at": "2027-01-01T12:00:30.000Z"
+}

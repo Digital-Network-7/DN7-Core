@@ -1,8 +1,39 @@
 // Independent Node 24 contract reader. It receives original UTF-8 bytes.
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, mkdirSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { isIPv4, isIPv6 } from "node:net";
 import { join } from "node:path";
 import { test } from "node:test";
+
+// Reuse the locked UTS #46 implementation from the terminal contract suite.
+// Only the dependency is shared. The canonical Transfer V1 syntax is stricter.
+const tr46 = createRequire(new URL("../../v1/package.json", import.meta.url))("tr46");
+
+function validateOrigin(url: URL) {
+  assert(url.protocol === "https:" && url.port !== "0");
+  const host = url.hostname;
+  if (isIPv4(host)) return;
+  if (host.startsWith("[")) {
+    assert(host.endsWith("]") && isIPv6(host.slice(1, -1)));
+    // The caller has already required a canonical URL. In that form the
+    // IPv4-mapped prefix has exactly two trailing 16-bit words. Other IPv6
+    // addresses can share the text prefix without belonging to ::ffff:0:0/96.
+    assert(!/^\[::ffff:[a-f0-9]{1,4}:[a-f0-9]{1,4}\]$/.test(host));
+    return;
+  }
+  // A URL parser alone accepts names that fail strict DNS and IDNA checks.
+  // Reject numeric suffixes that could be interpreted as abbreviated IPv4.
+  assert(/^[a-z0-9.-]+$/.test(host) && !host.endsWith("."));
+  assert(!/^(?:[0-9]+|0x[0-9a-f]*)$/.test(host.split(".").at(-1)!));
+  assert.equal(tr46.toASCII(host, {
+    useSTD3ASCIIRules: true,
+    checkHyphens: true,
+    checkBidi: true,
+    checkJoiners: true,
+    verifyDNSLength: true,
+  }), host);
+}
 
 type Row = Record<string, unknown>;
 type Rule = (value: unknown) => boolean;
@@ -72,8 +103,8 @@ function decode(role: string, bytes: Uint8Array): Row {
     case "issued": {
       assert(rules({transfer_id:id,operation,relay_url:text,ticket,expires_at:utc})(v));
       const url = new URL(String(v.relay_url));
-      assert(url.protocol==="https:" && !url.hostname.endsWith(".") && !url.hostname.startsWith("[::ffff:"));
       assert(url.origin + "/transfer/v1/" + v.operation + "/" + v.transfer_id === v.relay_url);
+      validateOrigin(url);
       break;
     }
     case "listing": {
@@ -118,7 +149,7 @@ const output=process.env.DN7_FILE_TS_OUT;
 test("all HTTP and control types validate in isolation and round-trip with Rust",()=>{
   if(output) mkdirSync(output,{recursive:true});
   const names=readdirSync(join(root,"valid"));
-  assert(names.length>=16);
+  assert(names.length>=22);
   for (const file of names) {
     const role=file.split(".")[0];
     const raw=readFileSync(join(root,"valid",file));
@@ -135,7 +166,7 @@ test("all HTTP and control types validate in isolation and round-trip with Rust"
 });
 test("malformed values, ambiguous paths and role confusion are rejected",()=>{
   const names=readdirSync(join(root,"invalid"));
-  assert(names.length>=40);
+  assert(names.length>=64);
   for (const file of names) {
     const raw=readFileSync(join(root,"invalid",file));
     assert.throws(()=>decode(file.split(".")[0],raw),file);
