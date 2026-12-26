@@ -87,6 +87,17 @@ cargo doc --workspace --no-deps --frozen
 
 安装 Node 24 后，先执行一次 `npm --prefix contracts/v1 ci --ignore-scripts --no-fund --no-audit` 安装测试依赖。随后可运行 `sh contracts/v1/test-interop.sh`，用[共享样例](contracts/v1/fixtures)离线验证 Rust → TypeScript → Rust 的双向转换。[V1 验收检查](contracts/v1/README.zh-CN.md#验收检查)还包含生成的 Schema 和四组 P0 场景。Cargo 的 `schema` 功能默认关闭。
 
+## 依赖检查
+
+CI 安装[检查脚本](scripts/audit.py)固定版本的 cargo-deny，刷新 RustSec 公告库，再离线执行[共享策略](scripts/deny.toml)。检查范围涵盖整个工作区、开发依赖和平台特有依赖。完成联网准备并安装固定版本工具后，可在本地执行以下命令。常规离线构建无需安装审查工具和公告库。
+
+```sh
+cargo deny --workspace --all-features --locked --config scripts/deny.toml fetch db
+python3 -B scripts/audit.py
+```
+
+存在漏洞、不健全、已撤回或新增停止维护的依赖，以及未批准的来源或许可证均会阻止通过。目前仅当 chrono 0.4.46 的唯一直系使用者是冻结的 dn7-types 0.1.0 时，[RUSTSEC-2026-0543](https://rustsec.org/advisories/RUSTSEC-2026-0543.html) 持续显示为警告。替换时须保留 V1 源码基准与时间戳规范。检查结果保留全部公告，许可证清单适用于第三方包，未发布的 DN7 包单独评估。
+
 ## 相关项目
 
 [DN7 Server](https://github.com/Digital-Network-7/DN7-Server/blob/main/README.zh-CN.md) · [DN7 Relay](https://github.com/Digital-Network-7/DN7-Relay/blob/main/README.zh-CN.md) · [DN7 Agent](https://github.com/Digital-Network-7/DN7-Agent/blob/main/README.zh-CN.md)

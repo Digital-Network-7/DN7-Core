@@ -1,0 +1,19 @@
+# Run with --workspace --all-features, including dev and platform dependencies.
+[advisories]
+yanked = "deny"
+unmaintained = "all"
+unsound = "all"
+
+[licenses]
+allow = ["Apache-2.0", "MIT", "Unicode-3.0", "ISC", "BSD-3-Clause", "Zlib"]
+confidence-threshold = 0.95
+# Not every workspace needs every license on the shared list.
+unused-allowed-license = "allow"
+
+[licenses.private]
+# Local DN7 crates are publish = false and are reviewed separately.
+ignore = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

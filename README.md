@@ -87,6 +87,17 @@ Once the toolchain and locked dependencies are cached, checks and tests run offl
 
 With Node 24, install the test dependencies once with `npm --prefix contracts/v1 ci --ignore-scripts --no-fund --no-audit`. Run `sh contracts/v1/test-interop.sh` for an offline Rust → TypeScript → Rust check using the [shared fixtures](contracts/v1/fixtures). The [V1 acceptance checks](contracts/v1/README.md#acceptance-checks) also cover the generated schema and the four P0 scenarios. The Cargo feature `schema` is off by default.
 
+## Dependency checks
+
+CI installs the version of cargo-deny pinned in [the checker](scripts/audit.py), downloads the RustSec database and runs the [shared policy](scripts/deny.toml) offline for every workspace member, including development and platform dependencies. From a prepared workspace with the pinned tool installed, use the following commands. The normal offline build does not require this tool or database.
+
+```sh
+cargo deny --workspace --all-features --locked --config scripts/deny.toml fetch db
+python3 -B scripts/audit.py
+```
+
+Vulnerabilities, unsound or yanked crates, new maintenance findings, unapproved sources and unapproved licenses fail CI. [RUSTSEC-2026-0543](https://rustsec.org/advisories/RUSTSEC-2026-0543.html) remains a warning only for chrono 0.4.46 with the frozen dn7-types 0.1.0 as its sole direct consumer. A replacement must preserve the V1 source baseline and canonical timestamp behavior. No advisory is hidden. The license list covers third-party packages. Unpublished DN7 packages remain subject to separate review.
+
 ## Related projects
 
 [DN7 Server](https://github.com/Digital-Network-7/DN7-Server) · [DN7 Relay](https://github.com/Digital-Network-7/DN7-Relay) · [DN7 Agent](https://github.com/Digital-Network-7/DN7-Agent)
