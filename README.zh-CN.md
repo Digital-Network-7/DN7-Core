@@ -20,6 +20,8 @@ DN7 Core 为 DN7 Server、Relay 和 Agent 提供共用的 Rust 类型，统一�
 
 [SSH 主机密钥复核 V1](contracts/host-keys/v1/README.zh-CN.md) 定义预配置指纹的用户确认、配置变化与撤回流程。运行 `sh contracts/host-keys/v1/test-interop.sh` 校验 Rust 和 TypeScript 的互操作性。
 
+[Relay 绑定计划 V1](contracts/placement/v1/README.zh-CN.md) 在已注册的 Agent 连接上按设备读取计划并核对请求。运行 `sh contracts/placement/v1/test-interop.sh` 验证。
+
 ## 共享调度规则
 
 新库保留现有 V1 传输与测试样例。调用方负责认证设备、核对连接版本、在事务中保存结果，并单独验证每次访问权限。

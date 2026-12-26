@@ -20,6 +20,8 @@ DN7 Core gives DN7 Server, Relay and Agent a shared set of Rust types for valida
 
 [SSH host key review V1](contracts/host-keys/v1/README.md) defines owner decisions, enrollment changes and revocation for preconfigured fingerprints. Run `sh contracts/host-keys/v1/test-interop.sh` to check the independent browser and Rust readers.
 
+[Relay placement V1](contracts/placement/v1/README.md) adds a correlated, device-scoped schedule read on the registered Agent connection. Run `sh contracts/placement/v1/test-interop.sh` to verify it.
+
 ## Shared scheduling policy
 
 The new library leaves every V1 transport and fixture unchanged. The caller must authenticate the device, verify the relevant generation and store decisions transactionally. Eligibility cannot open a session.

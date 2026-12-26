@@ -1,0 +1,1 @@
+{"v":1,"type":"placement.read","request_id":"7bb9f7c1-6032-4947-9ed7-000000000110","payload":{"binding":{"device_id":"7bb9f7c1-6032-4947-9ed7-000000000010","agent_id":"7bb9f7c1-6032-4947-9ed7-000000000011"},"boot_id":"7bb9f7c1-6032-4947-9ed7-000000000013","control_id":"7bb9f7c1-6032-4947-9ed7-000000000014","url":"wss://example.test"}}

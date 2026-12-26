@@ -69,3 +69,6 @@ jobs:
       - name: Check conditional SSH host key reviews in Rust and TypeScript
         if: matrix.os == 'ubuntu-latest' && matrix.toolchain == 'pinned'
         run: sh contracts/host-keys/v1/test-interop.sh
+      - name: Verify Relay placement against independent Rust and TypeScript readers
+        if: matrix.os == 'ubuntu-latest' && matrix.toolchain == 'pinned'
+        run: sh contracts/placement/v1/test-interop.sh
