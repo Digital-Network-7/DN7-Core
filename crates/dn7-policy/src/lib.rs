@@ -6,6 +6,8 @@
 
 pub mod bandwidth;
 pub mod binding;
+#[cfg(feature = "identity")]
+pub mod identity;
 pub mod networks;
 
 /// A UTC day in whole seconds.

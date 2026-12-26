@@ -10,7 +10,11 @@ repository.workspace = true
 [lints]
 workspace = true
 
+[features]
+identity = ["dep:x509-parser"]
+
 [dependencies]
+x509-parser = { version = "0.18", default-features = false, optional = true }
 dn7-types.workspace = true
 serde.workspace = true
 thiserror.workspace = true
