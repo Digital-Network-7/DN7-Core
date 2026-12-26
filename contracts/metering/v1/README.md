@@ -27,7 +27,9 @@ All identifiers are canonical lowercase UUIDv4 strings. The scope combines alloc
 
 `ttl_ms` is a positive integer up to 60,000 and equals the entire issuance-to-expiry interval. The exclusive expiry can reach the next month boundary but cannot cross it. Use `Allocation::remaining` at receipt with the round trip measured from before sending. Enforce the earlier of the absolute deadline and the request start plus TTL. An untrustworthy clock, expired prior lease, stale control or revoked task cannot be repaired by a late response. Only explicit successful renewal can extend the live deadline. Reusing a grant for another task never restores balance.
 
-Aggregate both directions and concurrent tasks in a single share. The positive integer bit rate and byte burst obey `burst_bytes × 32 ≤ bps`. After the high-speed bytes are used, the optional overage rate and burst apply within the outer rate. Absence forbids excess content. Server must reserve total credit, rate and burst across instances and retain cooldown for the burst window. A role cannot infer more capacity from a paid tier. Priorities 1, 2 and 3 represent Ultra, Pro and Free respectively.
+Aggregate both directions and concurrent tasks in a single share. The positive integer bit rate and byte burst obey `burst_bytes × 32 ≤ bps`. After the high-speed bytes are used, the optional overage rate and burst apply within the outer rate. Absence forbids excess content. Server must reserve total credit, rate and burst across instances and retain cooldown for the burst window. A role cannot infer more capacity from a paid tier.
+
+The `priority` field keeps three values. Ultra has Priority (first, `1`), Pro has Priority (second, `2`) and Free has Standard (third, `3`). Clients show only “Priority” or “Standard”.
 
 ## Settlement
 
