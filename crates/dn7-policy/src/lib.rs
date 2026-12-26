@@ -14,3 +14,6 @@ pub const DAY: u64 = 86_400;
 pub const MAX_REVISION: u64 = 9_007_199_254_740_991;
 /// Last whole second in year 9999.
 pub const MAX_TIME: u64 = 253_402_300_799;
+
+/// Shared validity and expiration arithmetic.
+pub mod lifetime;
