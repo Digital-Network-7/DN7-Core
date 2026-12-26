@@ -24,6 +24,10 @@ Use the [TypeScript resource check](contracts/limits/transfer-v1.ts) before the 
 
 [Relay placement V1](contracts/placement/v1/README.md) adds a correlated, device-scoped schedule read on the registered Agent connection. Run `sh contracts/placement/v1/test-interop.sh` to verify it.
 
+## Relay admission
+
+[Admission V1](contracts/admission/v1) lets terminal and file control connections independently stop new work while existing tasks finish under their original limits. Both peers must negotiate the extension.
+
 ## Private network control
 
 [Network V1](contracts/network/v1) isolates carrier invalidation and receipt traffic from Agent standby. No control message opens a forwarding path.

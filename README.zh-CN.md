@@ -24,6 +24,10 @@ DN7 Core 为 DN7 Server、Relay 和 Agent 提供共用的 Rust 类型，统一�
 
 [Relay 绑定计划 V1](contracts/placement/v1/README.zh-CN.md) 在已注册的 Agent 连接上按设备读取计划并核对请求。运行 `sh contracts/placement/v1/test-interop.sh` 验证。
 
+## Relay 新任务准入
+
+[准入 V1](contracts/admission/v1/README.zh-CN.md) 支持终端与文件控制连接分别停止接收新任务，已有任务仍在原有限制下收尾。双方协商后生效。
+
 ## 私网控制
 
 [私网控制 V1](contracts/network/v1/README.zh-CN.md) 将承载节点的失效通知和回执与 Agent 待命隔离。控制消息本身不授予转发权。

@@ -4,6 +4,7 @@
 //! validate the standard WebSocket handshake and choose the allowed role.
 //! Accepting a request here grants no access to any DN7 operation.
 
+use crate::admission::v1 as admission;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use http::{Method, Request, Version};
 
@@ -47,6 +48,7 @@ pub fn valid<T>(req: &Request<T>, host: &str, path: &str, peer: Peer<'_>) -> boo
         && uri.authority().is_none()
         && uri.query().is_none()
         && uri.path_and_query().is_some_and(|p| p.as_str() == path)
+        && admission::negotiate(h, peer == Peer::Machine && admission::supported(path)).is_some()
         && !host.is_empty()
         && h.get_all("host")
             .iter()
@@ -90,6 +92,43 @@ mod tests {
             .header("sec-websocket-version", "13")
             .header("sec-websocket-key", "dGhlIHNhbXBsZSBub25jZQ==")
             .body(())
+    }
+
+    #[test]
+    fn admission_header_is_private_to_exact_business_controls()
+    -> Result<(), Box<dyn std::error::Error>> {
+        const NAME: &str = "x-dn7-admission";
+        for path in [
+            CONTROL_PATH,
+            crate::transfer::v1::CONTROL_PATH,
+            AGENT_PATH,
+            PREFLIGHT_PATH,
+            ENROLLMENT_PATH,
+            TERMINAL_PATH,
+        ] {
+            let mut req = machine()?;
+            *req.uri_mut() = path.parse()?;
+            assert!(valid(&req, HOST, path, Peer::Machine));
+            req.headers_mut()
+                .insert(NAME, HeaderValue::from_static("1"));
+            assert_eq!(
+                valid(&req, HOST, path, Peer::Machine),
+                matches!(path, CONTROL_PATH | crate::transfer::v1::CONTROL_PATH)
+            );
+            req.headers_mut()
+                .insert("origin", HeaderValue::from_static(ORIGIN));
+            assert!(!valid(&req, HOST, path, Peer::Browser(ORIGIN)));
+            req.headers_mut().remove("origin");
+            req.headers_mut()
+                .append(NAME, HeaderValue::from_static("1"));
+            assert!(!valid(&req, HOST, path, Peer::Machine));
+            for value in ["", "0", "1, 1", "01", "2"] {
+                req.headers_mut()
+                    .insert(NAME, HeaderValue::from_static(value));
+                assert!(!valid(&req, HOST, path, Peer::Machine));
+            }
+        }
+        Ok(())
     }
 
     #[test]
