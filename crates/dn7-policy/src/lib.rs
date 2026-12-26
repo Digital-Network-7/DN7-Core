@@ -4,11 +4,14 @@
 //! neither grant access nor perform IO. Callers enforce persistence, leases,
 //! account suspension and live authorization separately from entitlements.
 
+#[cfg(feature = "accept")]
+pub mod accept;
 pub mod bandwidth;
 pub mod binding;
 #[cfg(feature = "identity")]
 pub mod identity;
 pub mod networks;
+pub mod ssh;
 
 /// A UTC day in whole seconds.
 pub const DAY: u64 = 86_400;

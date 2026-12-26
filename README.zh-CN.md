@@ -42,7 +42,9 @@ DN7 Core 为 DN7 Server、Relay 和 Agent 提供共用的 Rust 类型，统一�
 | --- | --- |
 | [dn7-types](crates/dn7-types/src/lib.rs) | 强类型 ID、终端尺寸、计数、时长与速率单位、时间戳、调试输出脱敏的会话票据 |
 | [dn7-protocol](crates/dn7-protocol/src/lib.rs) | V1 会话和控制消息编解码、错误载荷、授权兑换、租约与流量控制，也可通过 `dn7_protocol::types` 使用基础类型。 |
-| [dn7-policy](crates/dn7-policy/src/lib.rs) | 节点带宽分配、私网分区和额度、降级保留顺序、固定节点切换时间 |
+| [dn7-policy](crates/dn7-policy/src/lib.rs) | 节点带宽分配、私网分区和额度、降级保留顺序、固定节点切换时间、托管 SSH 用户名校验与可选的监听重试规则 |
+
+可选功能 `accept` 为 Server 和 Relay 提供[监听重试判断](crates/dn7-policy/src/accept.rs)。每个已绑定的监听器各自计时。仅 TCP 监听器处理 [Linux 在接收阶段返回的网络错误](https://man7.org/linux/man-pages/man2/accept.2.html)。接入成功会重置连续失败次数。持续故障最多重试 40 次或 30 秒，先到即停。停机、定时、日志和连接管理仍由调用方负责。
 
 ## 校验设备 ID 和终端尺寸
 

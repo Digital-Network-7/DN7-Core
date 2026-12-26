@@ -42,7 +42,9 @@ The new library leaves every V1 transport and fixture unchanged. The caller must
 | --- | --- |
 | [dn7-types](crates/dn7-types/src/lib.rs) | Typed IDs, terminal dimensions, counters, duration and rate units, timestamps and redacted session tickets |
 | [dn7-protocol](crates/dn7-protocol/src/lib.rs) | V1 session and control codecs, error payloads, grant exchange, lease and flow control. Re-exports `dn7_protocol::types`. |
-| [dn7-policy](crates/dn7-policy/src/lib.rs) | Node pools, regional network limits, downgrade decisions, and fixed Relay handover times |
+| [dn7-policy](crates/dn7-policy/src/lib.rs) | Node pools, regional network limits, downgrade decisions, fixed Relay handover times managed SSH username checks and optional listener retry policy |
+
+The opt-in `accept` feature supplies [bounded listener retry decisions](crates/dn7-policy/src/accept.rs) to Server and Relay. Use a separate state per bound listener. TCP handles [Linux pending network errors](https://man7.org/linux/man-pages/man2/accept.2.html) separately from local sockets. A successful accept resets the failure budget. A continuous fault stops after at most 40 retries or 30 seconds. The caller owns shutdown, timers, logs and connection handling.
 
 ## Validate a device and terminal size
 

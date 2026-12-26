@@ -160,6 +160,7 @@ name = "dn7-policy"
 version = "0.1.0"
 dependencies = [
  "dn7-types",
+ "libc",
  "serde",
  "serde_json",
  "thiserror",

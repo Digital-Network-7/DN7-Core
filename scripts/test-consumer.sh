@@ -23,9 +23,22 @@ reject() {
     if "$@" 2>error; then echo 'accepted manifest mismatch' >&2; exit 1; fi
     grep -q '^Core: ' error
 }
+transport() {
+    sh "$check" "$rev" "$core" Cargo.toml workspace.dependencies dn7-protocol dn7-policy+identity+accept
+}
 root
 tool
 cp Cargo.toml valid
+reject transport
+sed '/^dn7-policy/s/"identity"/"identity", "accept"/' valid >Cargo.toml
+transport
+reject root
+cp Cargo.toml bound
+for change in 's/"identity", //' 's/, "accept"//' 's/"accept"/"other"/' '/^dn7-policy/p' '/^dn7-policy/s/0000/1111/'; do
+    sed "$change" bound >Cargo.toml
+    reject transport
+done
+cp valid Cargo.toml
 for change in '/^dn7-policy/s/0000/1111/' '/^exclude/s/0000/1111/' '/^dn7-protocol =/d' 's/workspace.dependencies/dev-dependencies/' '/^dn7-policy/p'; do
     sed "$change" valid >Cargo.toml
     reject root

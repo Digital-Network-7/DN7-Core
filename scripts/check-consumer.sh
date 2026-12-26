@@ -21,15 +21,22 @@ case "$manifest" in
     *) fail "unsupported manifest depth" ;;
 esac
 for crate in "$@"; do
-    case "$crate" in dn7-protocol|dn7-types|dn7-policy) ;; *) fail "unknown shared crate" ;; esac
+    transport=0
+    case "$crate" in
+        dn7-policy+identity+accept) crate=dn7-policy; transport=1 ;;
+        dn7-protocol|dn7-types|dn7-policy) ;;
+        *) fail "unknown shared crate" ;;
+    esac
     declaration="$crate = { path = \"$prefix$core/crates/$crate\""
     # Require one declaration in the intended dependency table. Inherited
     # workspace dependencies belong to the consumer, not to the path table.
-    awk -v section="[$table]" -v name="$crate" -v path="$declaration" '
+    awk -v section="[$table]" -v name="$crate" -v path="$declaration" -v transport="$transport" '
         /^\[/ { active = ($0 == section) }
         active && $1 == name {
             count++
-            if ($0 == path " }" ||
+            if (transport) {
+                if ($0 == path ", features = [\"identity\", \"accept\"] }") matches++
+            } else if ($0 == path " }" ||
                 (name == "dn7-policy" && $0 == path ", features = [\"identity\"] }")) matches++
         }
         END { exit !(count == 1 && matches == 1) }
