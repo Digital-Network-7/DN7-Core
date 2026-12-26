@@ -19,3 +19,5 @@ pub mod metering;
 pub mod host_keys;
 
 pub mod placement;
+
+pub mod strict;
