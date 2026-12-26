@@ -32,6 +32,7 @@ jobs:
         run: |
           rustc -Vv
           cargo fetch --locked
+      - run: sh scripts/test-consumer.sh
       - name: Check formatting
         if: matrix.toolchain == 'pinned'
         run: cargo fmt --all -- --check
