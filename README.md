@@ -24,6 +24,10 @@ Use the [TypeScript resource check](contracts/limits/transfer-v1.ts) before the 
 
 [Relay placement V1](contracts/placement/v1/README.md) adds a correlated, device-scoped schedule read on the registered Agent connection. Run `sh contracts/placement/v1/test-interop.sh` to verify it.
 
+## Private network control
+
+[Network V1](contracts/network/v1) isolates carrier invalidation and receipt traffic from Agent standby. No control message opens a forwarding path.
+
 ## Shared scheduling policy
 
 The new library leaves every V1 transport and fixture unchanged. The caller must authenticate the device, verify the relevant generation and store decisions transactionally. Eligibility cannot open a session.

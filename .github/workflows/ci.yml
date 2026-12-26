@@ -99,3 +99,6 @@ jobs:
       - name: Verify Relay placement against independent Rust and TypeScript readers
         if: matrix.os == 'ubuntu-latest' && matrix.toolchain == 'pinned'
         run: sh contracts/placement/v1/test-interop.sh
+      - name: Verify private network invalidation receipts and barriers
+        if: matrix.os == 'ubuntu-latest' && matrix.toolchain == 'pinned'
+        run: sh contracts/network/v1/test-interop.sh
