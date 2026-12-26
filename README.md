@@ -8,7 +8,7 @@
 
 DN7 Core gives DN7 Server, Relay and Agent a shared set of Rust types for validated input and protocol errors. Applications link these libraries directly. No separate deployment is required.
 
-**M1.4** adds a [V1 implementation reference](contracts/v1/protocol.md), a [generated JSON Schema](contracts/v1/schema.json) and compatibility tests for the terminal and control links. Both crates are unpublished. Tests simulate the Server and Relay in memory. The Relay and Server repositories own live transport integration.
+**M1.4** adds a [V1 implementation reference](contracts/v1/protocol.md), a [generated JSON Schema](contracts/v1/schema.json) and compatibility tests for the terminal and control links. All crates are unpublished. Tests simulate the Server and Relay in memory. The Relay and Server repositories own live transport integration.
 
 [Agent control V1](contracts/agent/v1/README.md) defines pairing, authenticated registration, device observations and revocation independently of terminal V1.
 
@@ -20,12 +20,21 @@ DN7 Core gives DN7 Server, Relay and Agent a shared set of Rust types for valida
 
 [SSH host key review V1](contracts/host-keys/v1/README.md) defines owner decisions, enrollment changes and revocation for preconfigured fingerprints. Run `sh contracts/host-keys/v1/test-interop.sh` to check the independent browser and Rust readers.
 
+## Shared scheduling policy
+
+The new library leaves every V1 transport and fixture unchanged. The caller must authenticate the device, verify the relevant generation and store decisions transactionally. Eligibility cannot open a session.
+
+- Split physical capacity into 70% bulk, 25% interactive and 5% host overhead before distributing any process shares. The two traffic queues rotate Ultra, Pro and Free in a 4 to 2 to 1 ratio, then rotate accounts. Only provider egress counts against the physical traffic budget.
+- Keep one active Relay per device. Refresh the binding at startup, reconnect and Beijing midnight. Trigger an acknowledged change exactly 48 hours before expiry. An unavailable successor raises an alert. Retirement is a hard stop.
+- Free permits one mainland network. Pro and Ultra permit two and five networks across both regions. There is no per-network device limit. Apply regional eligibility before explicit preference and creation order. The same calculation previews and enforces downgrades. A new connection generation discards earlier regional evidence.
+
 ## Workspace
 
 | Crate | Public API |
 | --- | --- |
 | [dn7-types](crates/dn7-types/src/lib.rs) | Typed IDs, terminal dimensions, counters, duration and rate units, timestamps and redacted session tickets |
 | [dn7-protocol](crates/dn7-protocol/src/lib.rs) | V1 session and control codecs, error payloads, grant exchange, lease and flow control. Re-exports `dn7_protocol::types`. |
+| [dn7-policy](crates/dn7-policy/src/lib.rs) | Node pools, regional network limits, downgrade decisions, and fixed Relay handover times |
 
 ## Validate a device and terminal size
 

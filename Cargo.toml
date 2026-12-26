@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/dn7-types", "crates/dn7-protocol"]
+members = ["crates/dn7-types", "crates/dn7-protocol", "crates/dn7-policy"]
 resolver = "3"
 
 [workspace.package]

@@ -91,6 +91,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "dn7-policy"
+version = "0.1.0"
+dependencies = [
+ "dn7-types",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "dn7-protocol"
 version = "0.1.0"
 dependencies = [

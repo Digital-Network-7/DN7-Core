@@ -8,7 +8,7 @@
 
 DN7 Core 为 DN7 Server、Relay 和 Agent 提供共用的 Rust 类型，统一输入校验和协议错误的表示方式。各应用直接依赖这些库，无需单独部署服务。
 
-**M1.4** 新增 [V1 实现参考](contracts/v1/protocol.zh-CN.md)、[自动生成的 JSON Schema](contracts/v1/schema.json) 以及终端和控制链路的兼容性测试。两个库尚未发布。测试在内存中模拟 Server 和 Relay，真实传输联调由 Relay 和 Server 仓库负责。
+**M1.4** 新增 [V1 实现参考](contracts/v1/protocol.zh-CN.md)、[自动生成的 JSON Schema](contracts/v1/schema.json) 以及终端和控制链路的兼容性测试。各库均未发布。测试在内存中模拟 Server 和 Relay，真实传输联调由 Relay 和 Server 仓库负责。
 
 [Agent 控制协议 V1](contracts/agent/v1/README.zh-CN.md) 独立定义设备配对、认证后注册、状态上报与撤销。
 
@@ -20,12 +20,21 @@ DN7 Core 为 DN7 Server、Relay 和 Agent 提供共用的 Rust 类型，统一�
 
 [SSH 主机密钥复核 V1](contracts/host-keys/v1/README.zh-CN.md) 定义预配置指纹的用户确认、配置变化与撤回流程。运行 `sh contracts/host-keys/v1/test-interop.sh` 校验 Rust 和 TypeScript 的互操作性。
 
+## 共享调度规则
+
+新库保留现有 V1 传输与测试样例。调用方负责认证设备、核对连接版本、在事务中保存结果，并单独验证每次访问权限。
+
+- 先将物理带宽按大流量 70%、交互 25%、日常开销 5% 划分，再分给各服务进程。两类业务分别按 Ultra、Pro、Free 的 4∶2∶1 顺序轮转，同档按账号轮转。供应商流量预算只计出站。
+- 每台设备保留一个生效的 Relay 绑定。启动、重连和北京时间零点同步，在到期前 48 小时触发切换确认。无可用替代时告警，到期后禁止继续使用。
+- Free 可建 1 个大陆网，Pro、Ultra 两区合计可建 2、5 个。每网设备数量不限。先按区域核验，再按用户选择和创建顺序保留。到期预览与执行采用相同计算。新连接不能复用旧连接的区域核验结果。
+
 ## 工作区
 
 | 库 | 公共接口 |
 | --- | --- |
 | [dn7-types](crates/dn7-types/src/lib.rs) | 强类型 ID、终端尺寸、计数、时长与速率单位、时间戳、调试输出脱敏的会话票据 |
 | [dn7-protocol](crates/dn7-protocol/src/lib.rs) | V1 会话和控制消息编解码、错误载荷、授权兑换、租约与流量控制，也可通过 `dn7_protocol::types` 使用基础类型。 |
+| [dn7-policy](crates/dn7-policy/src/lib.rs) | 节点带宽分配、私网分区和额度、降级保留顺序、固定节点切换时间 |
 
 ## 校验设备 ID 和终端尺寸
 
